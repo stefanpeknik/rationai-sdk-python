@@ -9,16 +9,16 @@ This SDK provides two clients:
 
 Both clients expose the same high-level resources:
 
-- `client.models` for image classification/segmentation, and for scheduling single tiles
+- `client.models` for the read-only model catalog
 - `client.qc` for quality control endpoints
 - `client.slide` for slide-level operations (e.g. heatmaps)
 - `client.builders` for immediate and scheduled builder runs with a selected model
-- `client.executions` for polling, waiting on, cancelling and downloading scheduled work
+- `client.executions` for polling, waiting on and cancelling scheduled work
 
 ### What’s the actual difference?
 
-- **Sync** calls (e.g. `client.models.classify_image(...)`) block the current thread until the request completes.
-- **Async** calls (e.g. `await client.models.classify_image(...)`) yield control back to the event loop while the network request is in flight, so other tasks can run.
+- **Sync** calls (e.g. `client.models.list()`) block the current thread until the request completes.
+- **Async** calls (e.g. `await client.models.list()`) yield control back to the event loop while the network request is in flight, so other tasks can run.
 
 ### Lifecycle (important)
 
@@ -27,89 +27,47 @@ Both clients expose the same high-level resources:
   - async: `async with rationai.AsyncClient(...) as client: ...`
 - If you don’t use `with`, call `client.close()` (sync) / `await client.aclose()` (async).
 
-For details on what is sent over the wire (compression, payloads), see: [How it works](../how-it-works.md).
+For details on what is sent over the wire, see: [How it works](../how-it-works.md).
 
 For the full API reference, see the [reference documentation](../../reference/client.md).
 
 ## Synchronous client
 
 ```python
-from PIL import Image
 import rationai
 
-image = Image.open("path/to/image.jpg").convert("RGB")
-
 with rationai.Client() as client:
-    result = client.models.classify_image("model-name", image)
-    print(result)
+    for model in client.models.list():
+        print(model.id, model.contract, model.builders)
 ```
 
 ## Asynchronous client
 
 ```python
 import asyncio
-from PIL import Image
 import rationai
-
-image = Image.open("path/to/image.jpg").convert("RGB")
 
 async def main():
     async with rationai.AsyncClient() as client:
-        result = await client.models.classify_image("model-name", image)
-        print(result)
+        model = await client.models.get("virchow2")
+        print(model.parameters)
 
 asyncio.run(main())
 ```
 
-### Concurrency with the async client
-
-Use `asyncio` concurrency when you need to process many images. A semaphore is the simplest way to cap concurrency so you don’t overload the server.
-
-```python
-import asyncio
-from PIL import Image
-import rationai
-
-async def classify_many(paths: list[str], model: str, *, max_concurrent: int = 8) -> list[float | dict[str, float]]:
-    sem = asyncio.Semaphore(max_concurrent)
-
-    async def one(client: rationai.AsyncClient, path: str) -> float | dict[str, float]:
-        async with sem:
-            image = Image.open(path).convert("RGB")
-            return await client.models.classify_image(model, image)
-
-    async with rationai.AsyncClient() as client:
-        return await asyncio.gather(*(one(client, p) for p in paths))
-```
+To run a model over a slide, use a builder; see
+[Builders](../../reference/resources/builders.md). Single tiles go straight to
+the model's Ray Serve ingress (`POST /<model-id>/`), not through the SDK.
 
 ## Common pitfalls
-
-- **PIL image mode**: ensure RGB.
-
-```python
-image = Image.open(path).convert("RGB")
-```
-
-- **NumPy dtype/shape**: the services expect `uint8` RGB images.
-
-```python
-import numpy as np
-
-assert arr.dtype == np.uint8
-assert arr.ndim == 3 and arr.shape[2] == 3
-```
 
 - **Forgetting to close clients**: prefer `with ...` / `async with ...`.
 
 - **Too much async concurrency**: cap with a semaphore (start small like 4–16) to avoid server overload/timeouts.
 
-- **Timeouts**: segmentation/QC can take longer. Increase per-request timeout if needed.
+- **Timeouts**: QC can take longer. Increase per-request timeout if needed.
 
-```python
-result = client.models.segment_image("model", image, timeout=300)
-```
-
-- **QC paths are server-side**: `wsi_path` / `output_path` must exist where the QC service runs.
+- **QC and builder paths are server-side**: `wsi_path` / `output_path` and builder input paths must exist where the service runs.
 
 ## Configuration
 
@@ -128,31 +86,4 @@ client = Client(
 Existing code can pass `models_base_url` instead of `base_url`; both configure
 the same model-service origin. See [Builders](../../reference/resources/builders.md)
 for a request example.
-
-## Scheduling tiles
-
-If you tile a slide yourself, schedule the tiles instead of holding one request
-open per tile. model-service stores each tile, runs it when a model replica is
-available (a cold GPU worker can take minutes) and keeps the response for a day.
-
-```python
-import numpy as np
-import rationai
-
-with rationai.Client() as client:
-    ids = [
-        client.models.schedule("virchow2", tile, output_dtype=np.float16).execution.id
-        for tile in tiles  # uint8 RGB arrays of the model's tile size
-    ]
-    finished = client.executions.wait(ids)
-    embeddings = [
-        client.executions.result(execution.id).array(np.float16)
-        for execution in finished
-        if execution.status == "succeeded"
-    ]
-```
-
-A classifier's response decodes with `.json()`. Each call to `schedule` gets an
-idempotency key (returned as `scheduled.idempotency_key`); pass the same key
-again after a client crash to recover the submission instead of duplicating it.
 

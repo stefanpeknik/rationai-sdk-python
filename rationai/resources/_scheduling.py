@@ -1,4 +1,4 @@
-"""Retry policy shared by every durable submission (builders and raw tiles)."""
+"""Retry policy for durable builder submissions."""
 
 from __future__ import annotations
 

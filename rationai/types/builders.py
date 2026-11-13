@@ -100,57 +100,62 @@ class BuilderResult:
         return cls({name: _output(output) for name, output in outputs.items()})
 
 
+class ExecutionErrorCode(StrEnum):
+    """Error codes model-service itself records on a failed execution.
+
+    A builder may report its own codes too, so `ExecutionError.code` stays a
+    plain string; compare it against these members for the known ones.
+    """
+
+    BUILDER_OUTCOME_UNKNOWN = "builder_outcome_unknown"
+    PROVIDER_FINISH_OUTCOME_UNKNOWN = "provider_finish_outcome_unknown"
+    PROCESSING_ATTEMPTS_EXHAUSTED = "processing_attempts_exhausted"
+    PROVIDER_FINISH_ATTEMPTS_EXHAUSTED = "provider_finish_attempts_exhausted"
+    DEADLINE_EXCEEDED = "execution_deadline_exceeded"
+    UNKNOWN_MODEL = "unknown_model"
+    INCOMPATIBLE_MODEL = "incompatible_model"
+    PROTECTED_CONTEXT_UNREADABLE = "protected_context_unreadable"
+
+
 @dataclass(frozen=True, slots=True)
 class ExecutionError:
+    """Why an execution failed, safe to show the caller.
+
+    Attributes:
+        code: Stable error code; see `ExecutionErrorCode` for the known ones.
+        message: Human-readable explanation.
+    """
+
     code: str
     message: str
 
 
 @dataclass(frozen=True, slots=True)
-class InferenceResult:
-    """A stored raw model response; download it with `executions.result`."""
-
-    media_type: str | None
-    headers: dict[str, str]
-    size: int
-
-    @classmethod
-    def from_dict(cls, value: object) -> InferenceResult:
-        mapping = _mapping(value, "inference result")
-        media_type = mapping.get("media_type")
-        headers = _mapping(mapping.get("headers"), "inference result headers")
-        size = mapping.get("size")
-        if media_type is not None and not isinstance(media_type, str):
-            raise ValueError("inference result media_type must be a string or null")
-        if not all(isinstance(item, str) for item in headers.values()):
-            raise ValueError("inference result headers must be strings")
-        if not isinstance(size, int) or isinstance(size, bool) or size < 0:
-            raise ValueError("inference result size must be a non-negative integer")
-        return cls(media_type, headers, size)
-
-
-class Operation(StrEnum):
-    BUILDER = "builder"
-    INFERENCE = "inference"
-
-
-@dataclass(frozen=True, slots=True)
 class Execution:
-    """A durable execution of a builder, or of one raw model request.
+    """A durable execution of a builder with a model.
 
-    `builder_id` is None for raw inference.
+    Attributes:
+        id: Execution ID.
+        builder_id: Builder that runs the execution.
+        model_id: Model the builder uses.
+        status: Current status.
+        result: Builder outputs once the execution succeeded.
+        error: Failure details once the execution failed.
+        provider_pending: True while a failure or cancellation has not yet
+            been reported to the integration that submitted the execution.
     """
 
     id: str
-    operation: Operation
-    builder_id: str | None
+    builder_id: str
     model_id: str
     status: ExecutionStatus
-    result: BuilderResult | InferenceResult | None = None
+    result: BuilderResult | None = None
     error: ExecutionError | None = None
+    provider_pending: bool = False
 
     @property
     def finished(self) -> bool:
+        """Whether the execution has reached a terminal status."""
         return self.status in {
             ExecutionStatus.SUCCEEDED,
             ExecutionStatus.FAILED,
@@ -159,33 +164,37 @@ class Execution:
 
     @classmethod
     def from_dict(cls, value: object) -> Execution:
+        """Parse an execution view from the API.
+
+        Args:
+            value: The decoded JSON object.
+
+        Returns:
+            The parsed execution.
+
+        Raises:
+            ValueError: If the object does not match the execution view.
+        """
         mapping = _mapping(value, "execution")
         try:
             status = ExecutionStatus(_string(mapping, "status"))
-            operation = Operation(mapping.get("operation", Operation.BUILDER))
         except ValueError as error:
-            raise ValueError("execution has an unknown status or operation") from error
+            raise ValueError("execution has an unknown status") from error
         raw_result = mapping.get("result")
         raw_error = mapping.get("error")
-        result: BuilderResult | InferenceResult | None = None
-        if raw_result is not None:
-            result = (
-                InferenceResult.from_dict(raw_result)
-                if operation is Operation.INFERENCE
-                else BuilderResult.from_dict(raw_result)
-            )
+        provider_pending = mapping.get("provider_pending", False)
+        if not isinstance(provider_pending, bool):
+            raise ValueError("execution provider_pending must be a boolean")
         return cls(
             id=_string(mapping, "id"),
-            operation=operation,
-            builder_id=(
-                _string(mapping, "builder_id")
-                if operation is Operation.BUILDER
-                else None
-            ),
+            builder_id=_string(mapping, "builder_id"),
             model_id=_string(mapping, "model_id"),
             status=status,
-            result=result,
+            result=(
+                BuilderResult.from_dict(raw_result) if raw_result is not None else None
+            ),
             error=_execution_error(raw_error) if raw_error is not None else None,
+            provider_pending=provider_pending,
         )
 
 

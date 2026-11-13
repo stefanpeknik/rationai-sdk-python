@@ -5,8 +5,6 @@ import unittest
 from datetime import datetime
 
 import httpx
-import lz4.frame
-import numpy as np
 
 import rationai
 from rationai.errors import (
@@ -26,6 +24,14 @@ from rationai.types import (
     SharedArtifact,
     SharedPathInput,
 )
+
+
+MODEL = {
+    "id": "classifier",
+    "contract": "spatial-scores",
+    "parameters": {"tile_size": 512},
+    "builders": ["heatmap"],
+}
 
 
 RESULT = {
@@ -68,6 +74,7 @@ def execution_body(
         "status": status,
         "result": result,
         "error": error,
+        "provider_pending": False,
     }
 
 
@@ -124,21 +131,19 @@ class BuilderClientTests(unittest.TestCase):
                 "/run"
             ):
                 return httpx.Response(200, json=RESULT)
-            return httpx.Response(200, json=0.75)
+            return httpx.Response(200, json=MODEL)
 
         with rationai.Client(
             models_base_url="https://example.invalid/model-service/",
             transport=httpx.MockTransport(handler),
         ) as client:
-            client.models.classify_image(
-                "classifier", np.zeros((2, 2, 3), dtype=np.uint8)
-            )
+            client.models.get("classifier")
             client.builders.run("heatmap", builder_request())
 
         self.assertEqual(
             paths,
             [
-                "/model-service/v1/models/classifier/run",
+                "/model-service/v1/models/classifier",
                 "/model-service/v1/builders/heatmap/models/prostate-classifier-1/run",
             ],
         )
@@ -170,15 +175,13 @@ class BuilderClientTests(unittest.TestCase):
                 )
             if "/executions/" in request.url.path:
                 return httpx.Response(200, json=execution_body())
-            return httpx.Response(200, json=0.75)
+            return httpx.Response(200, json=MODEL)
 
         with rationai.Client(
             base_url="https://example.invalid/model-service/",
             transport=httpx.MockTransport(handler),
         ) as client:
-            client.models.classify_image(
-                "classifier", np.zeros((2, 2, 3), dtype=np.uint8)
-            )
+            client.models.get("classifier")
             client.builders.run("heatmap", builder_request())
             scheduled = client.builders.schedule("heatmap", builder_request())
             client.executions.get(scheduled.execution.id)
@@ -187,7 +190,7 @@ class BuilderClientTests(unittest.TestCase):
         self.assertEqual(
             requests,
             [
-                ("POST", "/model-service/v1/models/classifier/run"),
+                ("GET", "/model-service/v1/models/classifier"),
                 (
                     "POST",
                     "/model-service/v1/builders/heatmap/models/prostate-classifier-1/run",
@@ -200,28 +203,6 @@ class BuilderClientTests(unittest.TestCase):
                 ("POST", "/model-service/v1/executions/execution-1/cancel"),
             ],
         )
-
-    def test_existing_model_inference_uses_public_origin_and_compressed_body(
-        self,
-    ) -> None:
-        captured: list[httpx.Request] = []
-
-        def handler(request: httpx.Request) -> httpx.Response:
-            captured.append(request)
-            return httpx.Response(200, json=0.75)
-
-        image = np.arange(12, dtype=np.uint8).reshape(2, 2, 3)
-        with rationai.Client(
-            base_url="http://model-service",
-            transport=httpx.MockTransport(handler),
-        ) as client:
-            result = client.models.classify_image("classifier", image)
-
-        self.assertEqual(result, 0.75)
-        self.assertEqual(
-            captured[0].url, "http://model-service/v1/models/classifier/run"
-        )
-        self.assertEqual(lz4.frame.decompress(captured[0].content), image.tobytes())
 
     def test_run_serializes_tagged_inputs_and_parses_tagged_outputs(self) -> None:
         captured: list[httpx.Request] = []
@@ -323,6 +304,8 @@ class BuilderClientTests(unittest.TestCase):
             ("unknown_builder", 404, UnknownBuilderError),
             ("schedule_conflict", 409, ScheduleConflictError),
             ("scheduling_unavailable", 503, SchedulingUnavailableError),
+            ("unauthenticated", 401, rationai.UnauthenticatedError),
+            ("forbidden", 403, rationai.ForbiddenError),
         )
         for code, status_code, error_type in cases:
             with (
@@ -434,15 +417,13 @@ class AsyncBuilderClientTests(unittest.IsolatedAsyncioTestCase):
                 )
             if "/executions/" in request.url.path:
                 return httpx.Response(200, json=execution_body())
-            return httpx.Response(200, json=0.75)
+            return httpx.Response(200, json=MODEL)
 
         async with rationai.AsyncClient(
             models_base_url="https://example.invalid/model-service",
             transport=httpx.MockTransport(handler),
         ) as client:
-            await client.models.classify_image(
-                "classifier", np.zeros((2, 2, 3), dtype=np.uint8)
-            )
+            await client.models.get("classifier")
             await client.builders.run("heatmap", builder_request())
             scheduled = await client.builders.schedule("heatmap", builder_request())
             await client.executions.get(scheduled.execution.id)
@@ -451,7 +432,7 @@ class AsyncBuilderClientTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             requests,
             [
-                ("POST", "/model-service/v1/models/classifier/run"),
+                ("GET", "/model-service/v1/models/classifier"),
                 (
                     "POST",
                     "/model-service/v1/builders/heatmap/models/prostate-classifier-1/run",
@@ -577,3 +558,41 @@ class CatalogTests(unittest.TestCase):
                 self.assertRaises(error_type),
             ):
                 client.builders.run("heatmap", builder_request())
+
+    def test_model_is_fetched_by_id(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.path == "/v1/models/classifier":
+                return httpx.Response(200, json=MODEL)
+            return api_error("unknown_model", 404)
+
+        with rationai.Client(
+            base_url="http://model-service", transport=httpx.MockTransport(handler)
+        ) as client:
+            model = client.models.get("classifier")
+            with self.assertRaises(rationai.UnknownModelError):
+                client.models.get("missing")
+
+        self.assertEqual(model.builders, ["heatmap"])
+
+
+class ExecutionParsingTests(unittest.TestCase):
+    def test_failed_execution_exposes_error_and_provider_pending(self) -> None:
+        execution = rationai.types.Execution.from_dict(
+            {
+                **execution_body(
+                    status="failed",
+                    error={
+                        "code": "execution_deadline_exceeded",
+                        "message": "deadline passed",
+                    },
+                ),
+                "provider_pending": True,
+            }
+        )
+
+        self.assertTrue(execution.finished)
+        self.assertTrue(execution.provider_pending)
+        assert execution.error is not None
+        self.assertEqual(
+            execution.error.code, rationai.types.ExecutionErrorCode.DEADLINE_EXCEEDED
+        )

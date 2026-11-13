@@ -4,20 +4,18 @@ from rationai.types.builders import (
     BuilderResult,
     Execution,
     ExecutionError,
+    ExecutionErrorCode,
     ExecutionStatus,
-    InferenceResult,
     InlineOutput,
     InputAccess,
     InputKind,
     ModelInfo,
-    Operation,
     OutputKind,
     ProviderInput,
     ScheduledExecution,
     SharedArtifact,
     SharedPathInput,
 )
-from rationai.types.inference import InferenceResponse
 from rationai.types.qc import SlideCheckConfig, SlideCheckResult
 
 
@@ -27,14 +25,12 @@ __all__ = [
     "BuilderResult",
     "Execution",
     "ExecutionError",
+    "ExecutionErrorCode",
     "ExecutionStatus",
-    "InferenceResponse",
-    "InferenceResult",
     "InlineOutput",
     "InputAccess",
     "InputKind",
     "ModelInfo",
-    "Operation",
     "OutputKind",
     "ProviderInput",
     "ScheduledExecution",

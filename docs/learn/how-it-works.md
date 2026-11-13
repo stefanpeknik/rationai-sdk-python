@@ -1,13 +1,12 @@
 # How it works
 
-This SDK is a thin client around RationAI services. It does not run ML models locally — it **sends requests** to remote services and returns their responses.
+This SDK is a thin client around RationAI services. It does not run ML models locally; it **sends requests** to remote services and returns their responses.
 
 At a high level:
 
-- You pass an image (PIL or NumPy) or file paths for QC.
+- You pick a builder and a model and point the builder at slides on shared storage, or pass file paths for QC.
 - The SDK builds an HTTP request using `httpx`.
-- For model inference, the SDK sends LZ4-compressed raw image bytes.
-- It decodes the response into JSON (classification) or a NumPy array (segmentation).
+- It parses the JSON response into typed dataclasses (`BuilderResult`, `Execution`, `ModelInfo`).
 
 ## Clients and base URLs
 
@@ -16,7 +15,7 @@ At a high level:
 
 Each client holds two service base URLs:
 
-- `base_url`: model inference and builder execution through one model-service
+- `base_url`: the model catalog and builder execution through one model-service
   origin
 - `qc_base_url`: quality-control endpoints
 
@@ -29,49 +28,15 @@ URLs.
 
 Internally, requests are constructed by joining relative paths onto the configured base URLs (using `httpx.URL(...).join(...)`).
 
-## Image classification and segmentation
+## Models and raw tiles
 
-### What the SDK sends
+`client.models.list()` and `client.models.get(model_id)` read model-service's
+catalog: each model's inference contract, parameters (such as `tile_size` and
+`mpp`) and the builders that can use it.
 
-For `client.models.classify_image(model, image)` and `client.models.segment_image(model, image)`:
-
-1. The input `image` is serialized with `image.tobytes()`.
-2. The raw bytes are compressed using **LZ4 frame** (`lz4.frame.compress`).
-3. The compressed bytes are sent as the raw HTTP request body (binary) using `POST`.
-
-The request path is the `model` string you pass in, joined to `base_url`.
-
-Important: the SDK sends only the raw pixel bytes. It does **not** send image metadata such as width/height/shape, color space, file name, or format.
-
-For `client.models.embed_image(model, image, ...)`:
-
-1. The input image is serialized with `image.tobytes()`.
-2. Bytes are compressed with **LZ4 frame**.
-3. The request includes `x-output-dtype` to let the service return the desired numeric type.
-4. Additional keyword headers are supported and sent as `x-*` headers (e.g. `pool_tokens="false"` becomes `x-pool-tokens: false`; do not include the `x_` prefix in the argument name).
-
-### What the SDK expects back
-
-- **Classification**: JSON (`response.json()`), typically a float (binary) or a mapping of class → probability.
-- **Segmentation**: a binary payload (response body) that is LZ4-compressed float16 data.
-  The SDK decompresses it, interprets it as `np.float16`, and reshapes it to `(num_classes, height, width)`.
-- **Embedding**: an LZ4-compressed binary payload plus an `x-output-shape` header,
-  used to reshape the output array.
-
-The SDK determines `height` and `width` from the input image:
-
-- PIL: `image.size` → `(width, height)`
-- NumPy: `image.shape[:2]` → `(height, width)`
-
-So the server response is expected to contain exactly $N \cdot H \cdot W$ float16 values (after decompression), where $N$ is the number of output classes.
-
-### Input image requirements
-
-- The server expects an **uint8 RGB** image.
-- For NumPy arrays: shape should be `(H, W, 3)` and dtype `uint8`.
-- For PIL: ensure it’s RGB (e.g. `image = image.convert("RGB")`).
-
-Because the SDK sends raw bytes without metadata, the server must already “know” how to interpret the byte stream (expected dtype/channel order). If you send the wrong dtype or channel count/order, you’ll typically get incorrect outputs or server-side errors.
+model-service does not run single tiles. To get one model output for one tile,
+send the LZ4-compressed uint8 RGB tile bytes straight to the model's Ray Serve
+ingress (`POST /<model-id>/`); the SDK has no helper for that.
 
 ## Quality control (QC)
 
@@ -111,9 +76,9 @@ You can override:
 
 ## Errors and status codes
 
-- Model inference, QC, and slide endpoints raise `httpx.HTTPStatusError` for
+- QC and slide endpoints raise `httpx.HTTPStatusError` for
   non-2xx responses.
-- Builder and execution endpoints raise a `RationAIAPIError` subclass for a
+- Model catalog, builder and execution endpoints raise a `RationAIAPIError` subclass for a
   structured API error. An unrecognized error body falls back to
   `httpx.HTTPStatusError`. Transport failures raise `httpx.TransportError`,
   except that exhausted scheduling retries become

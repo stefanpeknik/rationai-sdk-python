@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Documentation](https://img.shields.io/badge/docs-latest-brightgreen)](https://rationai.github.io/rationai-sdk-python/)
 
-Python SDK for interacting with RationAI pathology image analysis services. This library provides synchronous and asynchronous clients for model inference, builders (whole-slide processing with a selected model), durable executions, and quality control operations.
+Python SDK for interacting with RationAI pathology image analysis services. This library provides synchronous and asynchronous clients for the model catalog, builders (whole-slide processing with a selected model), durable executions, and quality control operations.
 
 ## Documentation
 
@@ -12,11 +12,10 @@ Comprehensive documentation is available at **[rationai.github.io/rationai-sdk-p
 
 ## Features
 
-- **Image Analysis**: Classify and segment pathology images (WSI patches) using deployed models.
+- **Model catalog**: List deployed models with `client.models.list()` or describe one with `client.models.get(model_id)`.
 - **Quality Control**: Automated QC workflows for Whole Slide Images (WSI).
-- **Builders**: Run a builder (e.g. `heatmap`, `tile-embeddings`) with a chosen model, synchronously or as durable work you poll later. List models and builders with `client.models.list()` and `client.builders.list()`.
+- **Builders**: Run a builder (e.g. `heatmap`, `tile-embeddings`) with a chosen model, synchronously or as durable work you poll later. List builders with `client.builders.list()`.
 - **Concurrency**: Built-in async support for high-throughput processing.
-- **Efficiency**: Optimized data transfer with LZ4 compression.
 
 ## Requirements
 
@@ -33,17 +32,17 @@ pip install git+https://github.com/RationAI/rationai-sdk-python.git
 ## Quick Start
 
 ```python
-from PIL import Image
 import rationai
 
-# Load an image (must be RGB)
-image = Image.open("path/to/image.jpg").convert("RGB")
-
-# Initialize the client and run classification
 with rationai.Client() as client:
-    result = client.models.classify_image("model-name", image)
-    print(f"Classification result: {result}")
+    for model in client.models.list():
+        print(model.id, model.contract, model.builders)
 ```
+
+To run a model over a whole slide, use a builder (`client.builders.run` or
+`client.builders.schedule`). Raw per-tile inference does not go through
+model-service or this SDK: send the LZ4-compressed uint8 RGB tile straight to
+the model's Ray Serve ingress (`POST /<model-id>/`).
 
 For asynchronous usage, configuration options, and advanced features, please refer to the [documentation](https://rationai.github.io/rationai-sdk-python/).
 
