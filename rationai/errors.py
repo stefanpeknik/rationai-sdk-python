@@ -30,11 +30,14 @@ class RationAIAPIError(RuntimeError):
         code: APIErrorCode | str,
         status_code: int | None,
         retryable: bool,
+        request_id: str | None = None,
     ) -> None:
         super().__init__(message)
         self.code = code
         self.status_code = status_code
         self.retryable = retryable
+        # model-service's id for the request, in its log lines.
+        self.request_id = request_id
 
 
 class InvalidRequestError(RationAIAPIError):
@@ -129,6 +132,7 @@ def api_error(response: httpx.Response) -> RationAIAPIError | None:
         code=typed_code,
         status_code=response.status_code,
         retryable=retryable,
+        request_id=response.headers.get("x-request-id"),
     )
 
 

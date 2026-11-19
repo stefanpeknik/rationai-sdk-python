@@ -53,14 +53,17 @@ class InputAccess:
 class BuilderRequest:
     """Select a model and supply the builder's inputs and their access.
 
-    Processing settings belong to model-service and are chosen when each attempt
-    starts; `output_path` optionally places the builder's artifact.
+    `configuration` changes some of the builder's settings for this request (see
+    `BuilderInfo.configuration_schema`); the rest keep the builder's defaults.
+    model-service checks them before it accepts the request, and a scheduled
+    execution keeps them. `output_path` optionally places the builder's artifact.
     """
 
     model_id: str
     inputs: dict[str, BuilderInput]
     input_access: InputAccess
     output_path: str | None = None
+    configuration: dict[str, JsonValue] | None = None
 
     def to_dict(self) -> dict[str, object]:
         """The request body; the builder and model are in the URL."""
@@ -70,6 +73,8 @@ class BuilderRequest:
         }
         if self.output_path is not None:
             body["output_path"] = self.output_path
+        if self.configuration is not None:
+            body["configuration"] = self.configuration
         return body
 
 
@@ -139,6 +144,8 @@ class Execution:
         builder_id: Builder that runs the execution.
         model_id: Model the builder uses.
         status: Current status.
+        configuration: Every setting the builder runs with, fixed when the
+            execution was accepted.
         result: Builder outputs once the execution succeeded.
         error: Failure details once the execution failed.
         provider_pending: True while a failure or cancellation has not yet
@@ -149,6 +156,7 @@ class Execution:
     builder_id: str
     model_id: str
     status: ExecutionStatus
+    configuration: dict[str, JsonValue] | None = None
     result: BuilderResult | None = None
     error: ExecutionError | None = None
     provider_pending: bool = False
@@ -180,6 +188,7 @@ class Execution:
             status = ExecutionStatus(_string(mapping, "status"))
         except ValueError as error:
             raise ValueError("execution has an unknown status") from error
+        raw_configuration = mapping.get("configuration")
         raw_result = mapping.get("result")
         raw_error = mapping.get("error")
         provider_pending = mapping.get("provider_pending", False)
@@ -190,6 +199,11 @@ class Execution:
             builder_id=_string(mapping, "builder_id"),
             model_id=_string(mapping, "model_id"),
             status=status,
+            configuration=(
+                _mapping(raw_configuration, "execution configuration")
+                if raw_configuration is not None
+                else None
+            ),
             result=(
                 BuilderResult.from_dict(raw_result) if raw_result is not None else None
             ),
@@ -226,13 +240,20 @@ class ModelInfo:
 
 @dataclass(frozen=True, slots=True)
 class BuilderInfo:
-    """A builder: the contract it accepts, its inputs and outputs and defaults."""
+    """A builder: the contract it accepts, its inputs and outputs and settings.
+
+    Attributes:
+        configuration: The builder's default settings.
+        configuration_schema: The JSON Schema of the settings a request may
+            change, with a description of each.
+    """
 
     id: str
     accepts: str
     inputs: dict[str, JsonValue]
     outputs: dict[str, JsonValue]
     configuration: dict[str, JsonValue]
+    configuration_schema: dict[str, JsonValue]
 
     @classmethod
     def from_dict(cls, value: object) -> BuilderInfo:
@@ -243,6 +264,9 @@ class BuilderInfo:
             inputs=_mapping(mapping.get("inputs"), "builder inputs"),
             outputs=_mapping(mapping.get("outputs"), "builder outputs"),
             configuration=_mapping(mapping.get("configuration"), "configuration"),
+            configuration_schema=_mapping(
+                mapping.get("configuration_schema"), "configuration schema"
+            ),
         )
 
 

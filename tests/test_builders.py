@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import unittest
+from dataclasses import replace
 from datetime import datetime
 
 import httpx
@@ -117,10 +118,76 @@ class BuilderClientTests(unittest.TestCase):
         ) as client:
             client.builders.run("heatmap", request)
             client.builders.schedule("heatmap", request, idempotency_key="defaults-1")
-        self.assertNotIn("resolved_configuration", bodies[0])
+        self.assertNotIn("configuration", bodies[0])
         self.assertNotIn("output_path", bodies[0])
-        self.assertNotIn("resolved_configuration", bodies[1])
+        self.assertNotIn("configuration", bodies[1])
         self.assertNotIn("output_path", bodies[1])
+
+    def test_settings_are_sent_and_the_execution_reports_what_it_runs_with(
+        self,
+    ) -> None:
+        bodies: list[dict[str, object]] = []
+        settings = {"stride_fraction": 1.0, "skip_background": True}
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            bodies.append(json.loads(request.content))
+            if request.url.path.endswith("/schedule"):
+                execution = execution_body() | {"configuration": settings}
+                return httpx.Response(
+                    202, json={"execution": execution, "created": True}
+                )
+            return httpx.Response(200, json=RESULT)
+
+        request = replace(builder_request(), configuration={"stride_fraction": 1.0})
+        with rationai.Client(
+            base_url="http://model-service", transport=httpx.MockTransport(handler)
+        ) as client:
+            client.builders.run("heatmap", request)
+            scheduled = client.builders.schedule("heatmap", request)
+
+        self.assertEqual(bodies[0]["configuration"], {"stride_fraction": 1.0})
+        self.assertEqual(bodies[1]["configuration"], {"stride_fraction": 1.0})
+        self.assertEqual(scheduled.execution.configuration, settings)
+
+    def test_builders_describe_the_settings_a_request_may_change(self) -> None:
+        schema = {
+            "type": "object",
+            "properties": {"stride_fraction": {"type": "number"}},
+        }
+        builder = {
+            "id": "heatmap",
+            "accepts": "spatial-scores",
+            "inputs": {},
+            "outputs": {},
+            "configuration": {"stride_fraction": 0.5},
+            "configuration_schema": schema,
+        }
+        with rationai.Client(
+            base_url="http://model-service",
+            transport=httpx.MockTransport(
+                lambda _request: httpx.Response(200, json=[builder])
+            ),
+        ) as client:
+            (info,) = client.builders.list()
+
+        self.assertEqual(info.configuration_schema, schema)
+
+    def test_an_api_error_names_the_request_for_the_service_logs(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            response = api_error("invalid_request", 422)
+            response.headers["X-Request-ID"] = "7f3c"
+            return response
+
+        with (
+            rationai.Client(
+                base_url="http://model-service",
+                transport=httpx.MockTransport(handler),
+            ) as client,
+            self.assertRaises(InvalidRequestError) as raised,
+        ):
+            client.builders.run("heatmap", builder_request())
+
+        self.assertEqual(raised.exception.request_id, "7f3c")
 
     def test_legacy_model_url_configures_the_shared_origin(self) -> None:
         paths: list[str] = []
@@ -526,6 +593,7 @@ class CatalogTests(unittest.TestCase):
                         "inputs": {"slide": {"required": True, "media_type": None}},
                         "outputs": {"heatmap": {"kind": "shared_artifact"}},
                         "configuration": {"stride_fraction": 0.5},
+                        "configuration_schema": {"type": "object"},
                     }
                 ],
             )
