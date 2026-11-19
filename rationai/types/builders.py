@@ -243,6 +243,11 @@ class BuilderInfo:
     """A builder: the contract it accepts, its inputs and outputs and settings.
 
     Attributes:
+        id: Builder ID, e.g. "heatmap".
+        accepts: The inference contract of the models it takes.
+        inputs: Its inputs by name, each with whether it is required and its
+            media type.
+        outputs: Its outputs by name, each with its kind.
         configuration: The builder's default settings.
         configuration_schema: The JSON Schema of the settings a request may
             change, with a description of each.
