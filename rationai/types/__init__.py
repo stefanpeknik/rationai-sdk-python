@@ -1,28 +1,34 @@
-from rationai.types.builders import (
-    BuilderInfo,
-    BuilderRequest,
-    BuilderResult,
+from rationai.types.analyses import (
+    AnalysisInfo,
+    AnalysisInput,
+    AnalysisOutput,
+    AnalysisRequest,
+    AnalysisResult,
+    InlineOutput,
+    InputAccess,
+    InputKind,
+    OutputKind,
+    ProviderInput,
+    SharedArtifact,
+    SharedPathInput,
+)
+from rationai.types.executions import (
     Execution,
     ExecutionError,
     ExecutionErrorCode,
     ExecutionStatus,
-    InlineOutput,
-    InputAccess,
-    InputKind,
-    ModelInfo,
-    OutputKind,
-    ProviderInput,
     ScheduledExecution,
-    SharedArtifact,
-    SharedPathInput,
 )
+from rationai.types.models import ModelInfo
 from rationai.types.qc import SlideCheckConfig, SlideCheckResult
 
 
 __all__ = [
-    "BuilderInfo",
-    "BuilderRequest",
-    "BuilderResult",
+    "AnalysisInfo",
+    "AnalysisInput",
+    "AnalysisOutput",
+    "AnalysisRequest",
+    "AnalysisResult",
     "Execution",
     "ExecutionError",
     "ExecutionErrorCode",

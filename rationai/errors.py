@@ -10,9 +10,8 @@ if TYPE_CHECKING:
 
 class APIErrorCode(StrEnum):
     INVALID_REQUEST = "invalid_request"
-    UNKNOWN_BUILDER = "unknown_builder"
+    UNKNOWN_ANALYSIS = "unknown_analysis"
     UNKNOWN_MODEL = "unknown_model"
-    INCOMPATIBLE_MODEL = "incompatible_model"
     SCHEDULE_CONFLICT = "schedule_conflict"
     SCHEDULING_UNAVAILABLE = "scheduling_unavailable"
     UNKNOWN_EXECUTION = "unknown_execution"
@@ -44,15 +43,11 @@ class InvalidRequestError(RationAIAPIError):
     pass
 
 
-class UnknownBuilderError(RationAIAPIError):
-    pass
+class UnknownAnalysisError(RationAIAPIError):
+    """No deployed analysis has the requested ID."""
 
 
 class UnknownModelError(RationAIAPIError):
-    pass
-
-
-class IncompatibleModelError(RationAIAPIError):
     pass
 
 
@@ -69,11 +64,11 @@ class UnknownExecutionError(RationAIAPIError):
 
 
 class BuilderBackpressureError(RationAIAPIError):
-    pass
+    """The runner has no free capacity now; retry later (`builder_backpressure`)."""
 
 
 class BuilderUnavailableError(RationAIAPIError):
-    pass
+    """Runs are unavailable or their outcome unknown (`builder_unavailable`)."""
 
 
 class UnauthenticatedError(RationAIAPIError):
@@ -86,9 +81,8 @@ class ForbiddenError(RationAIAPIError):
 
 _ERROR_TYPES: dict[str, type[RationAIAPIError]] = {
     APIErrorCode.INVALID_REQUEST: InvalidRequestError,
-    APIErrorCode.UNKNOWN_BUILDER: UnknownBuilderError,
+    APIErrorCode.UNKNOWN_ANALYSIS: UnknownAnalysisError,
     APIErrorCode.UNKNOWN_MODEL: UnknownModelError,
-    APIErrorCode.INCOMPATIBLE_MODEL: IncompatibleModelError,
     APIErrorCode.SCHEDULE_CONFLICT: ScheduleConflictError,
     APIErrorCode.SCHEDULING_UNAVAILABLE: SchedulingUnavailableError,
     APIErrorCode.UNKNOWN_EXECUTION: UnknownExecutionError,

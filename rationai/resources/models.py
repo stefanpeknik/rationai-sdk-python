@@ -14,7 +14,7 @@ from httpx._types import TimeoutTypes
 
 from rationai._resource import APIResource, AsyncAPIResource
 from rationai.errors import raise_for_api_error
-from rationai.types.builders import ModelInfo
+from rationai.types.models import ModelInfo
 
 
 class Models(APIResource):
