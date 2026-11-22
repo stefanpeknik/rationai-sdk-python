@@ -17,8 +17,17 @@ dependencies = [
     "tenacity>=9.1.2",
 ]
 
+[project.optional-dependencies]
+hdf5 = [
+    "h5py>=3.10",
+]
+
 [dependency-groups]
-dev = ["mypy>=1.18.2", "ruff>=0.14.5"]
+dev = [
+    "h5py>=3.10",
+    "mypy>=1.18.2",
+    "ruff>=0.14.5",
+]
 docs = [
     "mkdocs>=1.6.0",
     "mkdocs-material>=9.5.0",
