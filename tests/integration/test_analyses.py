@@ -10,6 +10,7 @@ from rationai.types import (
     AnalysisRequest,
     ExecutionStatus,
     InputAccess,
+    ProviderInput,
     SharedPathInput,
 )
 
@@ -22,7 +23,6 @@ class AnalysisIntegrationTests(unittest.TestCase):
                 "RATIONAI_MODEL_SERVICE_URL",
                 "RATIONAI_ANALYSIS_SHARED_ROOT",
                 "RATIONAI_ANALYSIS_SLIDE_PATH",
-                "RATIONAI_ANALYSIS_ROI_PATH",
             )
         }
         missing = tuple(name for name, value in required.items() if not value)
@@ -31,20 +31,22 @@ class AnalysisIntegrationTests(unittest.TestCase):
         service_url = required["RATIONAI_MODEL_SERVICE_URL"]
         shared_root = required["RATIONAI_ANALYSIS_SHARED_ROOT"]
         slide_path = required["RATIONAI_ANALYSIS_SLIDE_PATH"]
-        roi_path = required["RATIONAI_ANALYSIS_ROI_PATH"]
+        # Optional: prostate-heatmap runs without a region of interest.
+        roi_path = os.environ.get("RATIONAI_ANALYSIS_ROI_PATH")
         assert service_url is not None
         assert shared_root is not None
         assert slide_path is not None
-        assert roi_path is not None
         timeout_seconds = int(
             os.environ.get("RATIONAI_ANALYSIS_TIMEOUT_SECONDS", "3600")
         )
         analysis_id = os.environ.get("RATIONAI_TEST_ANALYSIS", "prostate-heatmap")
+        inputs: dict[str, SharedPathInput | ProviderInput] = {
+            "slide": SharedPathInput(slide_path)
+        }
+        if roi_path:
+            inputs["region_of_interest"] = SharedPathInput(roi_path)
         request = AnalysisRequest(
-            inputs={
-                "slide": SharedPathInput(slide_path),
-                "region_of_interest": SharedPathInput(roi_path),
-            },
+            inputs=inputs,
             output_path=f"outputs/sdk-integration-{uuid4()}.npz",
             input_access=InputAccess(
                 kind="shared_storage",
