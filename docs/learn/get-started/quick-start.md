@@ -12,7 +12,7 @@ Both clients expose the same high-level resources:
 - `client.models` for the read-only model catalog
 - `client.qc` for quality control endpoints
 - `client.slide` for slide-level operations (e.g. heatmaps)
-- `client.builders` for immediate and scheduled builder runs with a selected model
+- `client.analyses` for listing analyses and running them, immediately or scheduled
 - `client.executions` for polling, waiting on and cancelling scheduled work
 
 ### What’s the actual difference?
@@ -37,8 +37,8 @@ For the full API reference, see the [reference documentation](../../reference/cl
 import rationai
 
 with rationai.Client() as client:
-    for model in client.models.list():
-        print(model.id, model.contract, model.builders)
+    for analysis in client.analyses.list():
+        print(analysis.id, analysis.models, list(analysis.outputs))
 ```
 
 ## Asynchronous client
@@ -50,13 +50,13 @@ import rationai
 async def main():
     async with rationai.AsyncClient() as client:
         model = await client.models.get("virchow2")
-        print(model.parameters)
+        print(model.declaration["input"], model.analyses)
 
 asyncio.run(main())
 ```
 
-To run a model over a slide, use a builder; see
-[Builders](../../reference/resources/builders.md). Single tiles go straight to
+To run a model over a slide, run an analysis that calls it; see
+[Analyses](../../reference/resources/analyses.md). Single tiles go straight to
 the model's Ray Serve ingress (`POST /<model-id>/`), not through the SDK.
 
 ## Common pitfalls
@@ -67,7 +67,7 @@ the model's Ray Serve ingress (`POST /<model-id>/`), not through the SDK.
 
 - **Timeouts**: QC can take longer. Increase per-request timeout if needed.
 
-- **QC and builder paths are server-side**: `wsi_path` / `output_path` and builder input paths must exist where the service runs.
+- **QC and analysis paths are server-side**: `wsi_path` / `output_path` and analysis input paths must exist where the service runs.
 
 ## Configuration
 
@@ -84,6 +84,6 @@ client = Client(
 ```
 
 Existing code can pass `models_base_url` instead of `base_url`; both configure
-the same model-service origin. See [Builders](../../reference/resources/builders.md)
+the same model-service origin. See [Analyses](../../reference/resources/analyses.md)
 for a request example.
 

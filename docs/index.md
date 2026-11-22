@@ -1,6 +1,6 @@
 # RationAI Python SDK
 
-Python SDK for interacting with RationAI pathology image analysis services (model catalog, builders, durable executions and QC).
+Python SDK for interacting with RationAI pathology image analysis services (model catalog, analyses, durable executions, output readers and QC).
 
 [Quick start](learn/get-started/quick-start.md)
 
@@ -10,7 +10,8 @@ Python SDK for interacting with RationAI pathology image analysis services (mode
 
 ## What you can do
 
-- Browse deployed models via `client.models` and run them over slides via `client.builders`.
+- Browse served models via `client.models` and run analyses over slides via `client.analyses`.
+- Open analysis outputs with `rationai.formats.read`.
 - Run quality-control workflows via `client.qc`.
 - Choose sync (`Client`) or async (`AsyncClient`) depending on your app.
 
@@ -23,7 +24,7 @@ import rationai
 
 with rationai.Client() as client:
 	for model in client.models.list():
-		print(model.id, model.builders)
+		print(model.id, model.analyses)
 ```
 
 ### QC example
