@@ -218,7 +218,16 @@ class AnalysisErrorTests(unittest.TestCase):
         cases = (
             ("unknown_analysis", 404, rationai.UnknownAnalysisError),
             ("invalid_request", 422, rationai.InvalidRequestError),
-            ("builder_backpressure", 429, rationai.BuilderBackpressureError),
+            (
+                "analysis_runner_backpressure",
+                429,
+                rationai.AnalysisRunnerBackpressureError,
+            ),
+            (
+                "analysis_runner_unavailable",
+                503,
+                rationai.AnalysisRunnerUnavailableError,
+            ),
             ("schedule_conflict", 409, rationai.ScheduleConflictError),
             ("scheduling_unavailable", 503, rationai.SchedulingUnavailableError),
             ("unauthenticated", 401, rationai.UnauthenticatedError),

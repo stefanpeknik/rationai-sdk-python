@@ -30,7 +30,7 @@ class ExecutionErrorCode(StrEnum):
     plain string; compare it against these members for the known ones.
     """
 
-    BUILDER_OUTCOME_UNKNOWN = "builder_outcome_unknown"
+    RUN_OUTCOME_UNKNOWN = "run_outcome_unknown"
     PROVIDER_FINISH_OUTCOME_UNKNOWN = "provider_finish_outcome_unknown"
     PROCESSING_ATTEMPTS_EXHAUSTED = "processing_attempts_exhausted"
     PROVIDER_FINISH_ATTEMPTS_EXHAUSTED = "provider_finish_attempts_exhausted"

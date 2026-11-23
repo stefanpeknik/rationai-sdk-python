@@ -1,7 +1,7 @@
 from rationai.client import AsyncClient, Client
 from rationai.errors import (
-    BuilderBackpressureError,
-    BuilderUnavailableError,
+    AnalysisRunnerBackpressureError,
+    AnalysisRunnerUnavailableError,
     ForbiddenError,
     InvalidRequestError,
     RationAIAPIError,
@@ -15,9 +15,9 @@ from rationai.errors import (
 
 
 __all__ = [
+    "AnalysisRunnerBackpressureError",
+    "AnalysisRunnerUnavailableError",
     "AsyncClient",
-    "BuilderBackpressureError",
-    "BuilderUnavailableError",
     "Client",
     "ForbiddenError",
     "InvalidRequestError",

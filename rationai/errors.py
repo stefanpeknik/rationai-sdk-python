@@ -15,8 +15,8 @@ class APIErrorCode(StrEnum):
     SCHEDULE_CONFLICT = "schedule_conflict"
     SCHEDULING_UNAVAILABLE = "scheduling_unavailable"
     UNKNOWN_EXECUTION = "unknown_execution"
-    BUILDER_BACKPRESSURE = "builder_backpressure"
-    BUILDER_UNAVAILABLE = "builder_unavailable"
+    ANALYSIS_RUNNER_BACKPRESSURE = "analysis_runner_backpressure"
+    ANALYSIS_RUNNER_UNAVAILABLE = "analysis_runner_unavailable"
     UNAUTHENTICATED = "unauthenticated"
     FORBIDDEN = "forbidden"
 
@@ -63,12 +63,12 @@ class UnknownExecutionError(RationAIAPIError):
     pass
 
 
-class BuilderBackpressureError(RationAIAPIError):
-    """The runner has no free capacity now; retry later (`builder_backpressure`)."""
+class AnalysisRunnerBackpressureError(RationAIAPIError):
+    """The analysis runner has no free capacity now; retry later."""
 
 
-class BuilderUnavailableError(RationAIAPIError):
-    """Runs are unavailable or their outcome unknown (`builder_unavailable`)."""
+class AnalysisRunnerUnavailableError(RationAIAPIError):
+    """Runs are unavailable or their outcome unknown."""
 
 
 class UnauthenticatedError(RationAIAPIError):
@@ -86,8 +86,8 @@ _ERROR_TYPES: dict[str, type[RationAIAPIError]] = {
     APIErrorCode.SCHEDULE_CONFLICT: ScheduleConflictError,
     APIErrorCode.SCHEDULING_UNAVAILABLE: SchedulingUnavailableError,
     APIErrorCode.UNKNOWN_EXECUTION: UnknownExecutionError,
-    APIErrorCode.BUILDER_BACKPRESSURE: BuilderBackpressureError,
-    APIErrorCode.BUILDER_UNAVAILABLE: BuilderUnavailableError,
+    APIErrorCode.ANALYSIS_RUNNER_BACKPRESSURE: AnalysisRunnerBackpressureError,
+    APIErrorCode.ANALYSIS_RUNNER_UNAVAILABLE: AnalysisRunnerUnavailableError,
     APIErrorCode.UNAUTHENTICATED: UnauthenticatedError,
     APIErrorCode.FORBIDDEN: ForbiddenError,
 }

@@ -80,6 +80,17 @@ class ExecutionTests(unittest.TestCase):
             execution.error.code, ExecutionErrorCode.MODEL_CONTRACT_MISMATCH
         )
 
+    def test_a_run_whose_outcome_was_lost_reads_its_known_code(self) -> None:
+        execution = rationai.types.Execution.from_dict(
+            execution_body(
+                status="failed",
+                error={"code": "run_outcome_unknown", "message": "lost"},
+            )
+        )
+
+        assert execution.error is not None
+        self.assertEqual(execution.error.code, ExecutionErrorCode.RUN_OUTCOME_UNKNOWN)
+
     def test_run_and_scheduled_execution_have_equivalent_results(self) -> None:
         def handler(request: httpx.Request) -> httpx.Response:
             if request.url.path.endswith("/run"):
