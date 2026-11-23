@@ -1,8 +1,7 @@
 """`embedding_table` v2: one feature row per tile of a slide level.
 
 Media type `application/vnd.rationai.embedding-table+hdf5; version=2`. An
-HDF5 file (`.h5`) whose layout is the tile-embeddings builder's, which already
-calls it `schema_version` 2:
+HDF5 file (`.h5`) whose `schema_version` attribute is 2:
 
 - `coordinates`: int64 (tiles, 2), each tile's top-left corner (x, y) in
   pixels of the slide level the tiles were read at;
@@ -30,9 +29,8 @@ calls it `schema_version` 2:
 
 Rows follow the grid in row-major order (y, then x), and tiles the tissue
 filter or the region of interest dropped get no row. model-service's
-`embedding_table` sink writes it, and its tile-embeddings builder wrote the
-same layout as `application/x-hdf5`, which this reader also takes. Reading
-needs `h5py`: install the SDK with the `hdf5` extra.
+`embedding_table` sink writes it. Reading needs `h5py`: install the SDK with
+the `hdf5` extra.
 """
 
 from __future__ import annotations
@@ -55,10 +53,7 @@ VERSION = 2
 EXTENSION = "h5"
 """The file name suffix, without the dot."""
 MEDIA_TYPE = media_type("embedding-table", "hdf5", VERSION)
-LEGACY_MEDIA_TYPE = "application/x-hdf5"
-"""What the tile-embeddings builder stores the same layout as (transitional)."""
-
-KNOWN = (MEDIA_TYPE, LEGACY_MEDIA_TYPE)
+KNOWN = (MEDIA_TYPE,)
 
 
 @dataclass(frozen=True, slots=True)

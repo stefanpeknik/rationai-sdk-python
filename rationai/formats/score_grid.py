@@ -15,8 +15,7 @@ it:
 Cell (r, c) covers the level's pixels from (c, r) * cell_size; the grid may
 reach past the level's edge. An image of the slide's size is the grid scaled
 by `cell_size`. Several channels are allowed. model-service's `score_grid`
-sink writes it, and its heatmap builder wrote the same layout as
-`application/x-npz`, which this reader also takes.
+sink writes it.
 """
 
 from __future__ import annotations
@@ -40,10 +39,7 @@ VERSION = 1
 EXTENSION = "npz"
 """The file name suffix, without the dot."""
 MEDIA_TYPE = media_type("score-grid", EXTENSION, VERSION)
-LEGACY_MEDIA_TYPE = "application/x-npz"
-"""What the heatmap builder stores the same layout as (transitional)."""
-
-KNOWN = (MEDIA_TYPE, LEGACY_MEDIA_TYPE)
+KNOWN = (MEDIA_TYPE,)
 
 
 @dataclass(frozen=True, slots=True)

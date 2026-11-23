@@ -50,15 +50,11 @@ class ScoreGridTests(unittest.TestCase):
         self.assertEqual(grid.cell_size, 256.0)
         self.assertEqual(grid.mpp, (0.48, 0.5))
 
-    def test_the_heatmap_builders_media_type_reads_the_same_layout(self) -> None:
-        grid = score_grid.read(self.path, "application/x-npz")
-
-        self.assertEqual(grid.level, 2)
-
     def test_unknown_versions_and_types_are_refused(self) -> None:
         for media_type in (
             "application/vnd.rationai.score-grid+npz; version=2",
             "application/vnd.rationai.embedding-table+hdf5; version=2",
+            "application/x-npz",
             "image/tiff",
         ):
             with (
@@ -143,18 +139,23 @@ class EmbeddingTableTests(unittest.TestCase):
         features = np.ones((2, 2, 3))
         write_embedding_table(path, [b"global", b"local_mean"], features)
 
-        table = embedding_table.read(path, "application/x-hdf5")
+        table = embedding_table.read(path, EMBEDDING_TABLE)
 
         self.assertEqual(table.header.summary_names, ("global", "local_mean"))
         self.assertEqual(table.features.shape, (2, 2, 3))
 
-    def test_unknown_versions_are_refused(self) -> None:
+    def test_unknown_versions_and_types_are_refused(self) -> None:
         path = self.directory / "embeddings.h5"
         write_embedding_table(path, [b"global"], np.ones((2, 3)))
-        with self.assertRaises(UnsupportedFormat):
-            embedding_table.read(
-                path, "application/vnd.rationai.embedding-table+hdf5; version=3"
-            )
+        for media_type in (
+            "application/vnd.rationai.embedding-table+hdf5; version=3",
+            "application/x-hdf5",
+        ):
+            with (
+                self.subTest(media_type=media_type),
+                self.assertRaises(UnsupportedFormat),
+            ):
+                embedding_table.read(path, media_type)
 
         newer = self.directory / "newer.h5"
         write_embedding_table(newer, [b"global"], np.ones((2, 3)), schema_version=3)
