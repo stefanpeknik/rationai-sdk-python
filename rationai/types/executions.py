@@ -5,13 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum
 
-from rationai.types._parse import (
-    JsonValue,
-    mapping,
-    optional_string,
-    string,
-    strings,
-)
+from rationai.types._parse import JsonValue, mapping, string, strings
 from rationai.types.analyses import AnalysisResult
 
 
@@ -24,9 +18,10 @@ class ExecutionStatus(StrEnum):
 
 
 class ExecutionErrorCode(StrEnum):
-    """Error codes model-service itself records on a failed execution.
+    """Error codes model-service records on a failed execution.
 
-    A run may report its own codes too, so `ExecutionError.code` stays a
+    The scheduler's own codes come first, then the analysis runner's. An
+    integration may record codes of its own, so `ExecutionError.code` stays a
     plain string; compare it against these members for the known ones.
     """
 
@@ -35,11 +30,19 @@ class ExecutionErrorCode(StrEnum):
     PROCESSING_ATTEMPTS_EXHAUSTED = "processing_attempts_exhausted"
     PROVIDER_FINISH_ATTEMPTS_EXHAUSTED = "provider_finish_attempts_exhausted"
     DEADLINE_EXCEEDED = "execution_deadline_exceeded"
-    UNKNOWN_MODEL = "unknown_model"
-    INCOMPATIBLE_MODEL = "incompatible_model"
+    """The execution's own deadline passed."""
     PROTECTED_CONTEXT_UNREADABLE = "protected_context_unreadable"
+    RUN_DEADLINE_EXCEEDED = "run_deadline_exceeded"
+    """The run's deadline passed inside the analysis runner."""
+    RUN_INTERNAL_ERROR = "run_internal_error"
+    INPUT_UNAVAILABLE = "input_unavailable"
+    MODEL_FAILED = "model_failed"
     MODEL_CONTRACT_MISMATCH = "model_contract_mismatch"
     """A served model runs another declaration than the one admitted."""
+    INVALID_MODEL_OUTPUT = "invalid_model_output"
+    INVALID_RUN_REQUEST = "invalid_run_request"
+    """The analysis runner refused the stored request."""
+    ANALYSIS_RUNNER_UNAVAILABLE = "analysis_runner_unavailable"
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,12 +64,10 @@ class Execution:
 
     Attributes:
         id: Execution ID.
-        analysis_id: The analysis it runs. A run submitted through the
-            retired builder routes that matches no analysis reads
-            `<builder>:<model>`.
+        analysis_id: The analysis it runs.
         models: The served models the analysis calls.
         analysis_digest: The digest of the analysis as model-service resolved
-            it when it accepted the execution; None for a builder run.
+            it when it accepted the execution.
         status: Current status.
         configuration: Every setting the run uses, fixed when the execution
             was accepted.
@@ -79,7 +80,7 @@ class Execution:
     id: str
     analysis_id: str
     models: list[str]
-    analysis_digest: str | None
+    analysis_digest: str
     status: ExecutionStatus
     configuration: dict[str, JsonValue] | None = None
     result: AnalysisResult | None = None
@@ -123,7 +124,7 @@ class Execution:
             id=string(values, "id"),
             analysis_id=string(values, "analysis_id"),
             models=strings(values, "models"),
-            analysis_digest=optional_string(values, "analysis_digest"),
+            analysis_digest=string(values, "analysis_digest"),
             status=status,
             configuration=(
                 mapping(raw_configuration, "execution configuration")

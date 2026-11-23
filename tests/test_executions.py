@@ -48,21 +48,12 @@ class ExecutionTests(unittest.TestCase):
             ],
         )
 
-    def test_a_builder_run_reads_without_an_analysis_digest(self) -> None:
-        legacy = execution_body() | {
-            "analysis_id": "heatmap:other-classifier",
-            "analysis_digest": None,
-        }
-        with rationai.Client(
-            base_url="http://model-service",
-            transport=httpx.MockTransport(
-                lambda _request: httpx.Response(200, json=[legacy])
-            ),
-        ) as client:
-            (execution,) = client.executions.lookup(["execution-1"])
-
-        self.assertEqual(execution.analysis_id, "heatmap:other-classifier")
-        self.assertIsNone(execution.analysis_digest)
+    def test_an_execution_without_its_analysis_digest_is_refused(self) -> None:
+        for digest in (None, ""):
+            with self.subTest(digest=digest), self.assertRaises(ValueError):
+                rationai.types.Execution.from_dict(
+                    execution_body() | {"analysis_digest": digest}
+                )
 
     def test_failed_execution_exposes_error_and_provider_pending(self) -> None:
         execution = rationai.types.Execution.from_dict(
@@ -80,16 +71,21 @@ class ExecutionTests(unittest.TestCase):
             execution.error.code, ExecutionErrorCode.MODEL_CONTRACT_MISMATCH
         )
 
-    def test_a_run_whose_outcome_was_lost_reads_its_known_code(self) -> None:
-        execution = rationai.types.Execution.from_dict(
-            execution_body(
-                status="failed",
-                error={"code": "run_outcome_unknown", "message": "lost"},
+    def test_scheduler_and_run_failures_read_their_known_codes(self) -> None:
+        # Wire values from model-service's ExecutionErrorCode and FailureCode.
+        for code, known in (
+            ("run_outcome_unknown", ExecutionErrorCode.RUN_OUTCOME_UNKNOWN),
+            ("execution_deadline_exceeded", ExecutionErrorCode.DEADLINE_EXCEEDED),
+            ("run_deadline_exceeded", ExecutionErrorCode.RUN_DEADLINE_EXCEEDED),
+            ("input_unavailable", ExecutionErrorCode.INPUT_UNAVAILABLE),
+            ("model_failed", ExecutionErrorCode.MODEL_FAILED),
+        ):
+            execution = rationai.types.Execution.from_dict(
+                execution_body(status="failed", error={"code": code, "message": "x"})
             )
-        )
-
-        assert execution.error is not None
-        self.assertEqual(execution.error.code, ExecutionErrorCode.RUN_OUTCOME_UNKNOWN)
+            assert execution.error is not None
+            with self.subTest(code=code):
+                self.assertEqual(execution.error.code, known)
 
     def test_run_and_scheduled_execution_have_equivalent_results(self) -> None:
         def handler(request: httpx.Request) -> httpx.Response:

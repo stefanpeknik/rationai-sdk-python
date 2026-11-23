@@ -15,9 +15,9 @@ the analysis's default destination.
 
 An `Execution` names the analysis it runs (`analysis_id`), the served models
 it calls (`models`) and the digest of the analysis as model-service resolved
-it when it accepted the execution (`analysis_digest`). An execution submitted
-through the retired builder routes reads `analysis_digest=None`, and its
-`analysis_id` is `<builder>:<model>` when no analysis matches it.
+it when it accepted the execution (`analysis_digest`). A failed execution's
+`error.code` is one of `ExecutionErrorCode` unless an integration recorded a
+code of its own.
 
 API errors carry `request_id`, the id model-service's log lines name the
 request by.
