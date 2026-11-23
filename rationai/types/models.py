@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from rationai.types._parse import JsonValue, mapping, optional_string, string, strings
+from rationai.types._parse import JsonValue, mapping, string, strings
 
 
 @dataclass(frozen=True, slots=True)
@@ -15,15 +15,14 @@ class ModelInfo:
         id: The served model's ID, e.g. "virchow2".
         declaration: Its served-model file as deployed: weights, runtime,
             `input` (tile size and mpp), `output`, batching and resources.
-            None for a model model-service has not migrated yet.
         digest: What decides its outputs; an execution's analysis was
-            resolved against it. None for a model not migrated yet.
+            resolved against it.
         analyses: IDs of the deployed analyses that call it.
     """
 
     id: str
-    declaration: dict[str, JsonValue] | None
-    digest: str | None
+    declaration: dict[str, JsonValue]
+    digest: str
     analyses: list[str]
 
     @classmethod
@@ -40,14 +39,9 @@ class ModelInfo:
             ValueError: If the object is not a served model.
         """
         values = mapping(value, "model")
-        declaration = values.get("declaration")
         return cls(
             id=string(values, "id"),
-            declaration=(
-                None
-                if declaration is None
-                else mapping(declaration, "model declaration")
-            ),
-            digest=optional_string(values, "digest"),
+            declaration=mapping(values.get("declaration"), "model declaration"),
+            digest=string(values, "digest"),
             analyses=strings(values, "analyses"),
         )

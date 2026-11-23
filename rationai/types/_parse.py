@@ -47,24 +47,6 @@ def string(values: dict[str, Any], name: str) -> str:
     return value
 
 
-def optional_string(values: dict[str, Any], name: str) -> str | None:
-    """Require a non-empty string field or null.
-
-    Args:
-        values: The object holding the field.
-        name: The field's name.
-
-    Returns:
-        The string, or None when the field is null or missing.
-
-    Raises:
-        ValueError: If the field is neither null nor a non-empty string.
-    """
-    if values.get(name) is None:
-        return None
-    return string(values, name)
-
-
 def strings(values: dict[str, Any], name: str) -> list[str]:
     """Require a list of strings.
 
