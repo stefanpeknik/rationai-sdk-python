@@ -39,6 +39,10 @@ class ExecutionTests(unittest.TestCase):
         self.assertEqual(execution.analysis_digest, "a1b2c3")
         self.assertEqual(execution.status, ExecutionStatus.SUCCEEDED)
         self.assertEqual(cancelled.result, execution.result)
+        assert execution.result is not None
+        self.assertEqual(
+            execution.result.served_models["prostate-classifier-1"].digest, "d1e2f3"
+        )
         self.assertEqual(
             requests,
             [

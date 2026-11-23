@@ -9,6 +9,7 @@ from rationai.types.analyses import (
     InputKind,
     OutputKind,
     ProviderInput,
+    ServedModelRun,
     SharedArtifact,
     SharedPathInput,
 )
@@ -40,6 +41,7 @@ __all__ = [
     "OutputKind",
     "ProviderInput",
     "ScheduledExecution",
+    "ServedModelRun",
     "SharedArtifact",
     "SharedPathInput",
     "SlideCheckConfig",

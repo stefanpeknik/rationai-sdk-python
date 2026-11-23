@@ -128,14 +128,33 @@ type RunOutput = InlineOutput | SharedArtifact
 
 
 @dataclass(frozen=True, slots=True)
+class ServedModelRun:
+    """What a served model ran during a run.
+
+    Attributes:
+        digest: The served model's declaration digest.
+        weights_revision: The weights it loaded, e.g. `<repo>@<commit>`.
+        execution_providers: What its runtime actually ran on: ONNX Runtime's
+            providers in priority order, or the torch device.
+    """
+
+    digest: str
+    weights_revision: str
+    execution_providers: list[str]
+
+
+@dataclass(frozen=True, slots=True)
 class AnalysisResult:
     """What a run produced.
 
     Attributes:
         outputs: Each output by the name the analysis gives it.
+        served_models: What each served model the analysis called ran, by
+            served-model ID; empty for an analysis that calls none.
     """
 
     outputs: dict[str, RunOutput]
+    served_models: dict[str, ServedModelRun]
 
     @classmethod
     def from_dict(cls, value: object) -> AnalysisResult:
@@ -150,8 +169,16 @@ class AnalysisResult:
         Raises:
             ValueError: If the object is not a run result.
         """
-        outputs = mapping(mapping(value, "result").get("outputs"), "result outputs")
-        return cls({name: _output(output) for name, output in outputs.items()})
+        values = mapping(value, "result")
+        outputs = mapping(values.get("outputs"), "result outputs")
+        served_models = mapping(values.get("served_models"), "result served_models")
+        return cls(
+            {name: _output(output) for name, output in outputs.items()},
+            {
+                model_id: _served_model_run(ran)
+                for model_id, ran in served_models.items()
+            },
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -276,3 +303,12 @@ def _output(value: object) -> RunOutput:
             raise ValueError("shared artifact media_type must be a string or null")
         return SharedArtifact(string(values, "path"), media_type)
     raise ValueError("output has an unknown kind")
+
+
+def _served_model_run(value: object) -> ServedModelRun:
+    values = mapping(value, "served model run")
+    return ServedModelRun(
+        digest=string(values, "digest"),
+        weights_revision=string(values, "weights_revision"),
+        execution_providers=strings(values, "execution_providers"),
+    )

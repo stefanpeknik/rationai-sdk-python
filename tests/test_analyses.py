@@ -11,10 +11,12 @@ from rationai.types import (
     AnalysisInput,
     AnalysisOutput,
     AnalysisRequest,
+    AnalysisResult,
     ExecutionStatus,
     InlineOutput,
     InputAccess,
     OutputKind,
+    ServedModelRun,
     SharedArtifact,
     SharedPathInput,
 )
@@ -30,7 +32,14 @@ RESULT = {
             "media_type": SCORE_GRID,
         },
         "summary": {"kind": "inline", "value": {"tiles": 42}},
-    }
+    },
+    "served_models": {
+        "prostate-classifier-1": {
+            "digest": "d1e2f3",
+            "weights_revision": "file:///weights/prostate.onnx@sha256:abc",
+            "execution_providers": ["CUDAExecutionProvider", "CPUExecutionProvider"],
+        }
+    },
 }
 
 
@@ -192,6 +201,37 @@ class AnalysisRunTests(unittest.TestCase):
             SharedArtifact("/shared/outputs/heatmap.npz", SCORE_GRID),
         )
         self.assertEqual(result.outputs["summary"], InlineOutput({"tiles": 42}))
+        self.assertEqual(
+            result.served_models,
+            {
+                "prostate-classifier-1": ServedModelRun(
+                    digest="d1e2f3",
+                    weights_revision="file:///weights/prostate.onnx@sha256:abc",
+                    execution_providers=[
+                        "CUDAExecutionProvider",
+                        "CPUExecutionProvider",
+                    ],
+                )
+            },
+        )
+
+    def test_a_result_must_say_what_its_served_models_ran(self) -> None:
+        ran: dict[str, object] = {
+            "digest": "d1e2f3",
+            "weights_revision": "local@1",
+            "execution_providers": ["CPUExecutionProvider"],
+        }
+        broken_results: tuple[dict[str, object], ...] = (
+            {"outputs": {}},
+            {"outputs": {}, "served_models": {"m": ran | {"digest": ""}}},
+            {
+                "outputs": {},
+                "served_models": {"m": ran | {"execution_providers": None}},
+            },
+        )
+        for broken in broken_results:
+            with self.subTest(broken=broken), self.assertRaises(ValueError):
+                AnalysisResult.from_dict(broken)
 
     def test_optional_fields_are_left_out_of_the_body(self) -> None:
         bodies: list[dict[str, object]] = []
