@@ -62,26 +62,20 @@ class ClientTests(unittest.TestCase):
 
         self.assertEqual(requests, PREFIXED_CALLS)
 
-    def test_conflicting_model_service_urls_are_rejected(self) -> None:
-        with self.assertRaises(ValueError):
-            rationai.Client(
-                base_url="https://one.invalid/",
-                models_base_url="https://two.invalid/",
-            )
-        with self.assertRaises(ValueError):
-            rationai.AsyncClient(
-                base_url="https://one.invalid/",
-                models_base_url="https://two.invalid/",
-            )
+    def test_the_default_url_is_the_in_cluster_api_service(self) -> None:
+        # The Helm chart's `<release>-api` Service for release
+        # rayservice-model in rationai-jobs-ns.
+        default = "http://rayservice-model-api.rationai-jobs-ns.svc.cluster.local:8080"
+        with rationai.Client() as client:
+            self.assertEqual(client.base_url, default)
+        self.assertEqual(rationai.AsyncClient().base_url, default)
 
 
 class AsyncClientTests(unittest.IsolatedAsyncioTestCase):
-    async def test_the_legacy_model_url_configures_every_async_resource(
-        self,
-    ) -> None:
+    async def test_every_async_resource_keeps_the_url_prefix(self) -> None:
         requests: list[tuple[str, str]] = []
         async with rationai.AsyncClient(
-            models_base_url="https://example.invalid/model-service",
+            base_url="https://example.invalid/model-service",
             transport=model_service(requests),
         ) as client:
             await client.models.get("prostate-classifier-1")

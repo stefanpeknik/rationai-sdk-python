@@ -82,7 +82,5 @@ client = Client(
 )
 ```
 
-Existing code can pass `models_base_url` instead of `base_url`; both configure
-the same model-service origin. See [Analyses](../../reference/resources/analyses.md)
-for a request example.
+See [Analyses](../../reference/resources/analyses.md) for a request example.
 

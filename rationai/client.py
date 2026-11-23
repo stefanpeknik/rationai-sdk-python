@@ -16,38 +16,22 @@ if TYPE_CHECKING:
 
 
 DEFAULT_MODEL_SERVICE_URL = (
-    "http://rayservice-model-execution-scheduler."
-    "rationai-jobs-ns.svc.cluster.local:8080"
+    "http://rayservice-model-api.rationai-jobs-ns.svc.cluster.local:8080"
 )
-
-
-def _model_service_url(
-    base_url: URL | str | None, models_base_url: URL | str | None
-) -> URL | str:
-    if base_url is None:
-        return (
-            models_base_url
-            if models_base_url is not None
-            else DEFAULT_MODEL_SERVICE_URL
-        )
-    if models_base_url is not None and URL(base_url) != URL(models_base_url):
-        raise ValueError("base_url and models_base_url must refer to the same service")
-    return base_url
 
 
 class Client(httpx.Client):
     def __init__(
         self,
         *,
-        base_url: URL | str | None = None,
-        models_base_url: URL | str | None = None,
+        base_url: URL | str = DEFAULT_MODEL_SERVICE_URL,
         qc_base_url: URL
         | str = "http://rayservice-qc-serve-svc.rationai-jobs-ns.svc.cluster.local:8000",
         timeout: TimeoutTypes = 100,
         **kwargs: Any,
     ) -> None:
         super().__init__(
-            base_url=_model_service_url(base_url, models_base_url),
+            base_url=base_url,
             timeout=timeout,
             follow_redirects=True,
             **kwargs,
@@ -87,15 +71,14 @@ class AsyncClient(httpx.AsyncClient):
     def __init__(
         self,
         *,
-        base_url: URL | str | None = None,
-        models_base_url: URL | str | None = None,
+        base_url: URL | str = DEFAULT_MODEL_SERVICE_URL,
         qc_base_url: URL
         | str = "http://rayservice-qc-serve-svc.rationai-jobs-ns.svc.cluster.local:8000",
         timeout: TimeoutTypes = 100,
         **kwargs: Any,
     ) -> None:
         super().__init__(
-            base_url=_model_service_url(base_url, models_base_url),
+            base_url=base_url,
             timeout=timeout,
             follow_redirects=True,
             **kwargs,

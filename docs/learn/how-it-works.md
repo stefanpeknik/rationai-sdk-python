@@ -20,9 +20,6 @@ Each client holds two service base URLs:
   model-service origin
 - `qc_base_url`: quality-control endpoints
 
-`models_base_url` remains accepted as an alias for `base_url` for existing
-callers. If both are supplied, they must name the same URL.
-
 The `client.models`, `client.analyses`, `client.executions`, and `client.qc`
 properties return resource objects that build requests relative to those base
 URLs.
