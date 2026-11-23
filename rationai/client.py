@@ -13,7 +13,6 @@ if TYPE_CHECKING:
     from rationai.resources.executions import AsyncExecutions, Executions
     from rationai.resources.models import AsyncModels, Models
     from rationai.resources.qc import AsyncQualityControl, QualityControl
-    from rationai.resources.slide import AsyncSlide, Slide
 
 
 DEFAULT_MODEL_SERVICE_URL = (
@@ -66,12 +65,6 @@ class Client(httpx.Client):
         return Models(self, base_url=self.base_url)
 
     @cached_property
-    def slide(self) -> Slide:
-        from rationai.resources.slide import Slide
-
-        return Slide(self, base_url=self.base_url)
-
-    @cached_property
     def qc(self) -> QualityControl:
         from rationai.resources.qc import QualityControl
 
@@ -118,12 +111,6 @@ class AsyncClient(httpx.AsyncClient):
         from rationai.resources.models import AsyncModels
 
         return AsyncModels(self, base_url=self.base_url)
-
-    @cached_property
-    def slide(self) -> AsyncSlide:
-        from rationai.resources.slide import AsyncSlide
-
-        return AsyncSlide(self, base_url=self.base_url)
 
     @cached_property
     def qc(self) -> AsyncQualityControl:

@@ -86,7 +86,7 @@ You can override:
 
 ## Errors and status codes
 
-- QC and slide endpoints raise `httpx.HTTPStatusError` for
+- QC endpoints raise `httpx.HTTPStatusError` for
   non-2xx responses.
 - Model catalog, analysis and execution endpoints raise a `RationAIAPIError`
   subclass for a structured API error (`UnknownAnalysisError` for an analysis

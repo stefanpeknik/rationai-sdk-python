@@ -11,7 +11,6 @@ Both clients expose the same high-level resources:
 
 - `client.models` for the read-only model catalog
 - `client.qc` for quality control endpoints
-- `client.slide` for slide-level operations (e.g. heatmaps)
 - `client.analyses` for listing analyses and running them, immediately or scheduled
 - `client.executions` for polling, waiting on and cancelling scheduled work
 

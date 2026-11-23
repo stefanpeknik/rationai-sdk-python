@@ -13,7 +13,6 @@ nav:
       - Resources:
           - Models: reference/resources/models.md
           - Quality control: reference/resources/qc.md
-          - Slide: reference/resources/slide.md
           - Analyses: reference/resources/analyses.md
           - Executions: reference/resources/executions.md
       - Types:
