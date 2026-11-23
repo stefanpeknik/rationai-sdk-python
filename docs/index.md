@@ -12,7 +12,7 @@ Python SDK for interacting with RationAI pathology image analysis services (mode
 
 - Browse served models via `client.models` and run analyses over slides via `client.analyses`.
 - Open analysis outputs with `rationai.formats.read`.
-- Run quality-control workflows via `client.qc`.
+- Check slide quality via `client.qc`.
 - Choose sync (`Client`) or async (`AsyncClient`) depending on your app.
 
 ## Minimal examples

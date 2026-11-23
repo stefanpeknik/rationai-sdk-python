@@ -13,7 +13,7 @@ Comprehensive documentation is available at **[rationai.github.io/rationai-sdk-p
 ## Features
 
 - **Model catalog**: List served models with `client.models.list()` or describe one with `client.models.get(model_id)`: its declaration, digest and the analyses that call it.
-- **Quality Control**: Automated QC workflows for Whole Slide Images (WSI).
+- **Quality Control**: Automated quality checks for Whole Slide Images (WSI).
 - **Analyses**: Run an analysis (e.g. `prostate-heatmap`, `virchow2-embeddings`), synchronously with `client.analyses.run` or as durable work you poll later with `client.analyses.schedule`. List them with `client.analyses.list()`.
 - **Output readers**: Open `score_grid` and `embedding_table` outputs with `rationai.formats.read`; unknown format versions are refused.
 - **Concurrency**: Built-in async support for high-throughput processing.
