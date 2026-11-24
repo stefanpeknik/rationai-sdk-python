@@ -11,7 +11,7 @@ Both clients expose the same high-level resources:
 
 - `client.models` for the read-only model catalog
 - `client.qc` for quality control endpoints
-- `client.analyses` for listing analyses and running them, immediately or scheduled
+- `client.pipelines` for listing pipelines and running them, immediately or scheduled
 - `client.executions` for polling, waiting on and cancelling scheduled work
 
 ### What’s the actual difference?
@@ -36,8 +36,8 @@ For the full API reference, see the [reference documentation](../../reference/cl
 import rationai
 
 with rationai.Client() as client:
-    for analysis in client.analyses.list():
-        print(analysis.id, analysis.models, list(analysis.outputs))
+    for pipeline in client.pipelines.list():
+        print(pipeline.id, pipeline.models, list(pipeline.outputs))
 ```
 
 ## Asynchronous client
@@ -49,13 +49,13 @@ import rationai
 async def main():
     async with rationai.AsyncClient() as client:
         model = await client.models.get("virchow2")
-        print(model.declaration["input"], model.analyses)
+        print(model.declaration["input"], model.pipelines)
 
 asyncio.run(main())
 ```
 
-To run a model over a slide, run an analysis that calls it; see
-[Analyses](../../reference/resources/analyses.md). Single tiles go straight to
+To run a model over a slide, run a pipeline that calls it; see
+[Pipelines](../../reference/resources/pipelines.md). Single tiles go straight to
 the model's Ray Serve ingress (`POST /<model-id>/`), not through the SDK.
 
 ## Common pitfalls
@@ -66,7 +66,7 @@ the model's Ray Serve ingress (`POST /<model-id>/`), not through the SDK.
 
 - **Timeouts**: QC can take longer. Increase per-request timeout if needed.
 
-- **QC and analysis paths are server-side**: `wsi_path` / `output_path` and analysis input paths must exist where the service runs.
+- **QC and pipeline paths are server-side**: `wsi_path` / `output_path` and pipeline input paths must exist where the service runs.
 
 ## Configuration
 
@@ -82,5 +82,5 @@ client = Client(
 )
 ```
 
-See [Analyses](../../reference/resources/analyses.md) for a request example.
+See [Pipelines](../../reference/resources/pipelines.md) for a request example.
 

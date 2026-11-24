@@ -9,9 +9,9 @@ from httpx._types import TimeoutTypes
 
 
 if TYPE_CHECKING:
-    from rationai.resources.analyses import Analyses, AsyncAnalyses
     from rationai.resources.executions import AsyncExecutions, Executions
     from rationai.resources.models import AsyncModels, Models
+    from rationai.resources.pipelines import AsyncPipelines, Pipelines
     from rationai.resources.qc import AsyncQualityControl, QualityControl
 
 
@@ -55,10 +55,10 @@ class Client(httpx.Client):
         return QualityControl(self, base_url=self.qc_base_url)
 
     @cached_property
-    def analyses(self) -> Analyses:
-        from rationai.resources.analyses import Analyses
+    def pipelines(self) -> Pipelines:
+        from rationai.resources.pipelines import Pipelines
 
-        return Analyses(self, base_url=self.base_url)
+        return Pipelines(self, base_url=self.base_url)
 
     @cached_property
     def executions(self) -> Executions:
@@ -102,10 +102,10 @@ class AsyncClient(httpx.AsyncClient):
         return AsyncQualityControl(self, base_url=self.qc_base_url)
 
     @cached_property
-    def analyses(self) -> AsyncAnalyses:
-        from rationai.resources.analyses import AsyncAnalyses
+    def pipelines(self) -> AsyncPipelines:
+        from rationai.resources.pipelines import AsyncPipelines
 
-        return AsyncAnalyses(self, base_url=self.base_url)
+        return AsyncPipelines(self, base_url=self.base_url)
 
     @cached_property
     def executions(self) -> AsyncExecutions:

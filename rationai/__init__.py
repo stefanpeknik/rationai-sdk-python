@@ -1,31 +1,31 @@
 from rationai.client import AsyncClient, Client
 from rationai.errors import (
-    AnalysisRunnerBackpressureError,
-    AnalysisRunnerUnavailableError,
     ForbiddenError,
     InvalidRequestError,
+    PipelineRunnerBackpressureError,
+    PipelineRunnerUnavailableError,
     RationAIAPIError,
     ScheduleConflictError,
     SchedulingUnavailableError,
     UnauthenticatedError,
-    UnknownAnalysisError,
     UnknownExecutionError,
     UnknownModelError,
+    UnknownPipelineError,
 )
 
 
 __all__ = [
-    "AnalysisRunnerBackpressureError",
-    "AnalysisRunnerUnavailableError",
     "AsyncClient",
     "Client",
     "ForbiddenError",
     "InvalidRequestError",
+    "PipelineRunnerBackpressureError",
+    "PipelineRunnerUnavailableError",
     "RationAIAPIError",
     "ScheduleConflictError",
     "SchedulingUnavailableError",
     "UnauthenticatedError",
-    "UnknownAnalysisError",
     "UnknownExecutionError",
     "UnknownModelError",
+    "UnknownPipelineError",
 ]

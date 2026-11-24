@@ -1,4 +1,4 @@
-"""Retry policy for durable analysis submissions."""
+"""Retry policy for durable pipeline submissions."""
 
 from __future__ import annotations
 

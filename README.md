@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Documentation](https://img.shields.io/badge/docs-latest-brightgreen)](https://rationai.github.io/rationai-sdk-python/)
 
-Python SDK for interacting with RationAI pathology image analysis services. This library provides synchronous and asynchronous clients for the model catalog, analyses (whole-slide jobs that call served models), durable executions, readers for analysis outputs, and quality control operations.
+Python SDK for interacting with RationAI pathology image analysis services. This library provides synchronous and asynchronous clients for the model catalog, pipelines (whole-slide jobs that call models), durable executions, readers for pipeline outputs, and quality control operations.
 
 ## Documentation
 
@@ -12,9 +12,9 @@ Comprehensive documentation is available at **[rationai.github.io/rationai-sdk-p
 
 ## Features
 
-- **Model catalog**: List served models with `client.models.list()` or describe one with `client.models.get(model_id)`: its declaration, digest and the analyses that call it.
+- **Model catalog**: List models with `client.models.list()` or describe one with `client.models.get(model_id)`: its declaration, digest and the pipelines that call it.
 - **Quality Control**: Automated quality checks for Whole Slide Images (WSI).
-- **Analyses**: Run an analysis (e.g. `prostate-heatmap`, `virchow2-embeddings`), synchronously with `client.analyses.run` or as durable work you poll later with `client.analyses.schedule`. List them with `client.analyses.list()`.
+- **Pipelines**: Run a pipeline (e.g. `prostate-heatmap`, `virchow2-embeddings`), synchronously with `client.pipelines.run` or as durable work you poll later with `client.pipelines.schedule`. List them with `client.pipelines.list()`.
 - **Output readers**: Open `score_grid` and `embedding_table` outputs with `rationai.formats.read`; unknown format versions are refused.
 - **Concurrency**: Built-in async support for high-throughput processing.
 
@@ -41,25 +41,25 @@ pip install "rationai-sdk[hdf5] @ git+https://github.com/RationAI/rationai-sdk-p
 ```python
 import rationai
 from rationai import formats
-from rationai.types import AnalysisRequest, InputAccess, SharedPathInput
+from rationai.types import PipelineRequest, InputAccess, SharedPathInput
 
-request = AnalysisRequest(
+request = PipelineRequest(
     inputs={"slide": SharedPathInput("slides/input.svs")},
     input_access=InputAccess(kind="shared_storage", state={"root": "/shared"}),
 )
 
 with rationai.Client() as client:
-    for analysis in client.analyses.list():
-        print(analysis.id, analysis.models, list(analysis.outputs))
-    heatmap = client.analyses.run("prostate-heatmap", request).outputs["heatmap"]
+    for pipeline in client.pipelines.list():
+        print(pipeline.id, pipeline.models, list(pipeline.outputs))
+    heatmap = client.pipelines.run("prostate-heatmap", request).outputs["heatmap"]
 
 grid = formats.read(heatmap.path, heatmap.media_type)
 print(grid.values.shape, grid.cell_size)
 ```
 
 Paths are resolved on the server's shared storage. To run a model over a
-whole slide, run an analysis that calls it (`client.analyses.run`, or
-`client.analyses.schedule` for durable work). Raw per-tile inference does not go through
+whole slide, run a pipeline that calls it (`client.pipelines.run`, or
+`client.pipelines.schedule` for durable work). Raw per-tile inference does not go through
 model-service or this SDK: send the LZ4-compressed uint8 RGB tile straight to
 the model's Ray Serve ingress (`POST /<model-id>/`).
 

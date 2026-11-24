@@ -4,10 +4,10 @@ This SDK is a thin client around RationAI services. It does not run ML models lo
 
 At a high level:
 
-- You pick an analysis and point it at slides on shared storage, or pass file paths for QC.
+- You pick a pipeline and point it at slides on shared storage, or pass file paths for QC.
 - The SDK builds an HTTP request using `httpx`.
-- It parses the JSON response into typed dataclasses (`AnalysisResult`, `Execution`, `ModelInfo`).
-- `rationai.formats` reads the files an analysis wrote.
+- It parses the JSON response into typed dataclasses (`PipelineResult`, `Execution`, `ModelInfo`).
+- `rationai.formats` reads the files a pipeline wrote.
 
 ## Clients and base URLs
 
@@ -16,11 +16,11 @@ At a high level:
 
 Each client holds two service base URLs:
 
-- `base_url`: the model catalog, analyses and executions through one
+- `base_url`: the model catalog, pipelines and executions through one
   model-service origin
 - `qc_base_url`: quality-control endpoints
 
-The `client.models`, `client.analyses`, `client.executions`, and `client.qc`
+The `client.models`, `client.pipelines`, `client.executions`, and `client.qc`
 properties return resource objects that build requests relative to those base
 URLs.
 
@@ -29,14 +29,14 @@ Internally, requests are constructed by joining relative paths onto the configur
 ## Models and raw tiles
 
 `client.models.list()` and `client.models.get(model_id)` read model-service's
-served models: each model's declaration (with `tile_size` and `mpp` under
-`input`), its digest and the analyses that call it.
+models: each model's declaration (with `tile_size` and `mpp` under
+`input`), its digest and the pipelines that call it.
 
-## Analyses and their outputs
+## Pipelines and their outputs
 
-`client.analyses.list()` lists the deployed analyses with their inputs,
-outputs, settings and served models. `client.analyses.run(...)` waits for the
-outputs and `client.analyses.schedule(...)` admits a durable execution. A
+`client.pipelines.list()` lists the deployed pipelines with their inputs,
+outputs, settings and models. `client.pipelines.run(...)` waits for the
+outputs and `client.pipelines.schedule(...)` admits a durable execution. A
 file output is a `SharedArtifact` whose media type names its data format and
 version; `rationai.formats.read(path, media_type)` opens it and refuses a
 version it doesn't know.
@@ -85,8 +85,8 @@ You can override:
 
 - QC endpoints raise `httpx.HTTPStatusError` for
   non-2xx responses.
-- Model catalog, analysis and execution endpoints raise a `RationAIAPIError`
-  subclass for a structured API error (`UnknownAnalysisError` for an analysis
+- Model catalog, pipeline and execution endpoints raise a `RationAIAPIError`
+  subclass for a structured API error (`UnknownPipelineError` for a pipeline
   that isn't deployed). A failed synchronous run raises `RationAIAPIError`
   with the run's own code, such as `model_contract_mismatch`. An unrecognized
   error body falls back to `httpx.HTTPStatusError`. Transport failures raise

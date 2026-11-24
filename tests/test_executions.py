@@ -6,7 +6,7 @@ import httpx
 
 import rationai
 from rationai.types import ExecutionErrorCode, ExecutionStatus
-from tests.test_analyses import (
+from tests.test_pipelines import (
     RESULT,
     api_error,
     execution_body,
@@ -15,7 +15,7 @@ from tests.test_analyses import (
 
 
 class ExecutionTests(unittest.TestCase):
-    def test_get_and_cancel_report_the_analysis_and_its_result(self) -> None:
+    def test_get_and_cancel_report_the_pipeline_and_its_result(self) -> None:
         requests: list[tuple[str, str]] = []
 
         def handler(request: httpx.Request) -> httpx.Response:
@@ -34,14 +34,14 @@ class ExecutionTests(unittest.TestCase):
             with self.assertRaises(rationai.UnknownExecutionError):
                 client.executions.get("missing")
 
-        self.assertEqual(execution.analysis_id, "prostate-heatmap")
+        self.assertEqual(execution.pipeline_id, "prostate-heatmap")
         self.assertEqual(execution.models, ["prostate-classifier-1"])
-        self.assertEqual(execution.analysis_digest, "a1b2c3")
+        self.assertEqual(execution.pipeline_digest, "a1b2c3")
         self.assertEqual(execution.status, ExecutionStatus.SUCCEEDED)
         self.assertEqual(cancelled.result, execution.result)
         assert execution.result is not None
         self.assertEqual(
-            execution.result.served_models["prostate-classifier-1"].digest, "d1e2f3"
+            execution.result.models["prostate-classifier-1"].digest, "d1e2f3"
         )
         self.assertEqual(
             requests,
@@ -52,11 +52,11 @@ class ExecutionTests(unittest.TestCase):
             ],
         )
 
-    def test_an_execution_without_its_analysis_digest_is_refused(self) -> None:
+    def test_an_execution_without_its_pipeline_digest_is_refused(self) -> None:
         for digest in (None, ""):
             with self.subTest(digest=digest), self.assertRaises(ValueError):
                 rationai.types.Execution.from_dict(
-                    execution_body() | {"analysis_digest": digest}
+                    execution_body() | {"pipeline_digest": digest}
                 )
 
     def test_failed_execution_exposes_error_and_provider_pending(self) -> None:
@@ -106,8 +106,8 @@ class ExecutionTests(unittest.TestCase):
         with rationai.Client(
             base_url="http://model-service", transport=httpx.MockTransport(handler)
         ) as client:
-            synchronous = client.analyses.run("prostate-heatmap", heatmap_request())
-            scheduled = client.analyses.schedule("prostate-heatmap", heatmap_request())
+            synchronous = client.pipelines.run("prostate-heatmap", heatmap_request())
+            scheduled = client.pipelines.schedule("prostate-heatmap", heatmap_request())
             completed = client.executions.get(scheduled.execution.id)
 
         self.assertEqual(completed.result, synchronous)

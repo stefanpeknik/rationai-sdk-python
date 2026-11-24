@@ -1,4 +1,4 @@
-"""Analyses: `GET /v1/analyses`, and synchronous and scheduled runs of one."""
+"""Pipelines: `GET /v1/pipelines`, and synchronous and scheduled runs of one."""
 
 from __future__ import annotations
 
@@ -23,44 +23,44 @@ from rationai.resources._scheduling import (
     scheduling_unavailable,
     transport_unavailable,
 )
-from rationai.types.analyses import AnalysisInfo, AnalysisResult
 from rationai.types.executions import ScheduledExecution
+from rationai.types.pipelines import PipelineInfo, PipelineResult
 
 
 if TYPE_CHECKING:
-    from rationai.types.analyses import AnalysisRequest
+    from rationai.types.pipelines import PipelineRequest
 
 
-class Analyses(APIResource):
-    """List deployed analyses and run them."""
+class Pipelines(APIResource):
+    """List deployed pipelines and run them."""
 
     def list(
         self, *, timeout: TimeoutTypes | UseClientDefault = USE_CLIENT_DEFAULT
-    ) -> list[AnalysisInfo]:
-        """List the deployed analyses.
+    ) -> list[PipelineInfo]:
+        """List the deployed pipelines.
 
         Args:
             timeout: HTTP timeout for the request.
 
         Returns:
-            Every analysis with its inputs, outputs, settings and models.
+            Every pipeline with its inputs, outputs, settings and models.
         """
-        response = self._get("v1/analyses", timeout=timeout)
+        response = self._get("v1/pipelines", timeout=timeout)
         raise_for_api_error(response)
-        return [AnalysisInfo.from_dict(item) for item in response.json()]
+        return [PipelineInfo.from_dict(item) for item in response.json()]
 
     def run(
         self,
-        analysis_id: str,
-        request: AnalysisRequest,
+        pipeline_id: str,
+        request: PipelineRequest,
         *,
         run_timeout_seconds: float = 3600,
         timeout: TimeoutTypes | UseClientDefault = None,
-    ) -> AnalysisResult:
-        """Run an analysis and wait for its outputs.
+    ) -> PipelineResult:
+        """Run a pipeline and wait for its outputs.
 
         Args:
-            analysis_id: The analysis, e.g. "prostate-heatmap".
+            pipeline_id: The pipeline, e.g. "prostate-heatmap".
             request: Inputs, their access, settings and output path.
             run_timeout_seconds: Server-side deadline from the time of this call.
             timeout: HTTP timeout; defaults to no timeout for this request.
@@ -69,21 +69,21 @@ class Analyses(APIResource):
             The run's outputs.
 
         Raises:
-            UnknownAnalysisError: If the analysis is not deployed.
-            InvalidRequestError: If the request does not fit the analysis.
+            UnknownPipelineError: If the pipeline is not deployed.
+            InvalidRequestError: If the request does not fit the pipeline.
         """
         response = self._post(
-            _path(analysis_id, "run"),
+            _path(pipeline_id, "run"),
             json=_run_body(request, run_timeout_seconds),
             timeout=timeout,
         )
         raise_for_api_error(response)
-        return AnalysisResult.from_dict(response.json())
+        return PipelineResult.from_dict(response.json())
 
     def schedule(
         self,
-        analysis_id: str,
-        request: AnalysisRequest,
+        pipeline_id: str,
+        request: PipelineRequest,
         *,
         requested_timeout_seconds: int | None = None,
         idempotency_key: str | None = None,
@@ -92,7 +92,7 @@ class Analyses(APIResource):
         """Schedule a durable run, reusing the same key during transient retries.
 
         Args:
-            analysis_id: The analysis, e.g. "prostate-heatmap".
+            pipeline_id: The pipeline, e.g. "prostate-heatmap".
             request: Inputs, their access, settings and output path.
             requested_timeout_seconds: Optional server-side execution deadline.
             idempotency_key: Recovery key; generated if omitted. Reuse the same
@@ -103,7 +103,7 @@ class Analyses(APIResource):
             The admitted execution, replay flag, and idempotency key.
 
         Raises:
-            UnknownAnalysisError: If the analysis is not deployed.
+            UnknownPipelineError: If the pipeline is not deployed.
             ScheduleConflictError: If the key was used for another request.
             SchedulingUnavailableError: If scheduling stayed unavailable
                 through every retry.
@@ -114,7 +114,7 @@ class Analyses(APIResource):
         for attempt in range(SCHEDULE_ATTEMPTS):
             try:
                 response = self._post(
-                    _path(analysis_id, "schedule"),
+                    _path(pipeline_id, "schedule"),
                     json=body,
                     headers=headers,
                     timeout=timeout,
@@ -132,36 +132,36 @@ class Analyses(APIResource):
         raise AssertionError("schedule retry loop did not return or raise")
 
 
-class AsyncAnalyses(AsyncAPIResource):
-    """List deployed analyses and run them without blocking the event loop."""
+class AsyncPipelines(AsyncAPIResource):
+    """List deployed pipelines and run them without blocking the event loop."""
 
     async def list(
         self, *, timeout: TimeoutTypes | UseClientDefault = USE_CLIENT_DEFAULT
-    ) -> list[AnalysisInfo]:
-        """List the deployed analyses.
+    ) -> list[PipelineInfo]:
+        """List the deployed pipelines.
 
         Args:
             timeout: HTTP timeout for the request.
 
         Returns:
-            Every analysis with its inputs, outputs, settings and models.
+            Every pipeline with its inputs, outputs, settings and models.
         """
-        response = await self._get("v1/analyses", timeout=timeout)
+        response = await self._get("v1/pipelines", timeout=timeout)
         raise_for_api_error(response)
-        return [AnalysisInfo.from_dict(item) for item in response.json()]
+        return [PipelineInfo.from_dict(item) for item in response.json()]
 
     async def run(
         self,
-        analysis_id: str,
-        request: AnalysisRequest,
+        pipeline_id: str,
+        request: PipelineRequest,
         *,
         run_timeout_seconds: float = 3600,
         timeout: TimeoutTypes | UseClientDefault = None,
-    ) -> AnalysisResult:
-        """Run an analysis and wait for its outputs.
+    ) -> PipelineResult:
+        """Run a pipeline and wait for its outputs.
 
         Args:
-            analysis_id: The analysis, e.g. "prostate-heatmap".
+            pipeline_id: The pipeline, e.g. "prostate-heatmap".
             request: Inputs, their access, settings and output path.
             run_timeout_seconds: Server-side deadline from the time of this call.
             timeout: HTTP timeout; defaults to no timeout for this request.
@@ -170,21 +170,21 @@ class AsyncAnalyses(AsyncAPIResource):
             The run's outputs.
 
         Raises:
-            UnknownAnalysisError: If the analysis is not deployed.
-            InvalidRequestError: If the request does not fit the analysis.
+            UnknownPipelineError: If the pipeline is not deployed.
+            InvalidRequestError: If the request does not fit the pipeline.
         """
         response = await self._post(
-            _path(analysis_id, "run"),
+            _path(pipeline_id, "run"),
             json=_run_body(request, run_timeout_seconds),
             timeout=timeout,
         )
         raise_for_api_error(response)
-        return AnalysisResult.from_dict(response.json())
+        return PipelineResult.from_dict(response.json())
 
     async def schedule(
         self,
-        analysis_id: str,
-        request: AnalysisRequest,
+        pipeline_id: str,
+        request: PipelineRequest,
         *,
         requested_timeout_seconds: int | None = None,
         idempotency_key: str | None = None,
@@ -193,7 +193,7 @@ class AsyncAnalyses(AsyncAPIResource):
         """Schedule a durable run, reusing the same key during transient retries.
 
         Args:
-            analysis_id: The analysis, e.g. "prostate-heatmap".
+            pipeline_id: The pipeline, e.g. "prostate-heatmap".
             request: Inputs, their access, settings and output path.
             requested_timeout_seconds: Optional server-side execution deadline.
             idempotency_key: Recovery key; generated if omitted. Reuse the same
@@ -204,7 +204,7 @@ class AsyncAnalyses(AsyncAPIResource):
             The admitted execution, replay flag, and idempotency key.
 
         Raises:
-            UnknownAnalysisError: If the analysis is not deployed.
+            UnknownPipelineError: If the pipeline is not deployed.
             ScheduleConflictError: If the key was used for another request.
             SchedulingUnavailableError: If scheduling stayed unavailable
                 through every retry.
@@ -215,7 +215,7 @@ class AsyncAnalyses(AsyncAPIResource):
         for attempt in range(SCHEDULE_ATTEMPTS):
             try:
                 response = await self._post(
-                    _path(analysis_id, "schedule"),
+                    _path(pipeline_id, "schedule"),
                     json=body,
                     headers=headers,
                     timeout=timeout,
@@ -234,7 +234,7 @@ class AsyncAnalyses(AsyncAPIResource):
 
 
 def _schedule_body(
-    request: AnalysisRequest, requested_timeout_seconds: int | None
+    request: PipelineRequest, requested_timeout_seconds: int | None
 ) -> dict[str, object]:
     check_timeout(requested_timeout_seconds)
     return {
@@ -250,7 +250,7 @@ def _schedule_headers(idempotency_key: str) -> dict[str, str]:
 
 
 def _run_body(
-    request: AnalysisRequest, run_timeout_seconds: float
+    request: PipelineRequest, run_timeout_seconds: float
 ) -> dict[str, object]:
     if (
         not isinstance(run_timeout_seconds, int | float)
@@ -266,5 +266,5 @@ def _run_body(
     }
 
 
-def _path(analysis_id: str, action: str) -> str:
-    return f"v1/analyses/{quote(analysis_id, safe='')}/{action}"
+def _path(pipeline_id: str, action: str) -> str:
+    return f"v1/pipelines/{quote(pipeline_id, safe='')}/{action}"

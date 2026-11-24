@@ -10,13 +10,13 @@ if TYPE_CHECKING:
 
 class APIErrorCode(StrEnum):
     INVALID_REQUEST = "invalid_request"
-    UNKNOWN_ANALYSIS = "unknown_analysis"
+    UNKNOWN_PIPELINE = "unknown_pipeline"
     UNKNOWN_MODEL = "unknown_model"
     SCHEDULE_CONFLICT = "schedule_conflict"
     SCHEDULING_UNAVAILABLE = "scheduling_unavailable"
     UNKNOWN_EXECUTION = "unknown_execution"
-    ANALYSIS_RUNNER_BACKPRESSURE = "analysis_runner_backpressure"
-    ANALYSIS_RUNNER_UNAVAILABLE = "analysis_runner_unavailable"
+    PIPELINE_RUNNER_BACKPRESSURE = "pipeline_runner_backpressure"
+    PIPELINE_RUNNER_UNAVAILABLE = "pipeline_runner_unavailable"
     UNAUTHENTICATED = "unauthenticated"
     FORBIDDEN = "forbidden"
 
@@ -43,8 +43,8 @@ class InvalidRequestError(RationAIAPIError):
     pass
 
 
-class UnknownAnalysisError(RationAIAPIError):
-    """No deployed analysis has the requested ID."""
+class UnknownPipelineError(RationAIAPIError):
+    """No deployed pipeline has the requested ID."""
 
 
 class UnknownModelError(RationAIAPIError):
@@ -63,11 +63,11 @@ class UnknownExecutionError(RationAIAPIError):
     pass
 
 
-class AnalysisRunnerBackpressureError(RationAIAPIError):
-    """The analysis runner has no free capacity now; retry later."""
+class PipelineRunnerBackpressureError(RationAIAPIError):
+    """The pipeline runner has no free capacity now; retry later."""
 
 
-class AnalysisRunnerUnavailableError(RationAIAPIError):
+class PipelineRunnerUnavailableError(RationAIAPIError):
     """Runs are unavailable or their outcome unknown."""
 
 
@@ -81,13 +81,13 @@ class ForbiddenError(RationAIAPIError):
 
 _ERROR_TYPES: dict[str, type[RationAIAPIError]] = {
     APIErrorCode.INVALID_REQUEST: InvalidRequestError,
-    APIErrorCode.UNKNOWN_ANALYSIS: UnknownAnalysisError,
+    APIErrorCode.UNKNOWN_PIPELINE: UnknownPipelineError,
     APIErrorCode.UNKNOWN_MODEL: UnknownModelError,
     APIErrorCode.SCHEDULE_CONFLICT: ScheduleConflictError,
     APIErrorCode.SCHEDULING_UNAVAILABLE: SchedulingUnavailableError,
     APIErrorCode.UNKNOWN_EXECUTION: UnknownExecutionError,
-    APIErrorCode.ANALYSIS_RUNNER_BACKPRESSURE: AnalysisRunnerBackpressureError,
-    APIErrorCode.ANALYSIS_RUNNER_UNAVAILABLE: AnalysisRunnerUnavailableError,
+    APIErrorCode.PIPELINE_RUNNER_BACKPRESSURE: PipelineRunnerBackpressureError,
+    APIErrorCode.PIPELINE_RUNNER_UNAVAILABLE: PipelineRunnerUnavailableError,
     APIErrorCode.UNAUTHENTICATED: UnauthenticatedError,
     APIErrorCode.FORBIDDEN: ForbiddenError,
 }

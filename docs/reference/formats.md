@@ -1,13 +1,13 @@
 # Data formats
 
-Analyses write their outputs as files in named, versioned data formats. A
+Pipelines write their outputs as files in named, versioned data formats. A
 `SharedArtifact` output carries its path on shared storage and its media type,
 and `rationai.formats.read` opens it with the reader that media type names:
 
 ```python
 from rationai import formats
 
-heatmap = result.outputs["heatmap"]  # a SharedArtifact from an analysis run
+heatmap = result.outputs["heatmap"]  # a SharedArtifact from a pipeline run
 grid = formats.read(heatmap.path, heatmap.media_type)
 print(grid.values.shape, grid.cell_size)
 ```

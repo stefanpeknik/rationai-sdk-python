@@ -8,15 +8,15 @@ import httpx
 
 import rationai
 from rationai.types import (
-    AnalysisInput,
-    AnalysisOutput,
-    AnalysisRequest,
-    AnalysisResult,
     ExecutionStatus,
     InlineOutput,
     InputAccess,
+    ModelRun,
     OutputKind,
-    ServedModelRun,
+    PipelineInput,
+    PipelineOutput,
+    PipelineRequest,
+    PipelineResult,
     SharedArtifact,
     SharedPathInput,
 )
@@ -33,7 +33,7 @@ RESULT = {
         },
         "summary": {"kind": "inline", "value": {"tiles": 42}},
     },
-    "served_models": {
+    "models": {
         "prostate-classifier-1": {
             "digest": "d1e2f3",
             "weights_revision": "file:///weights/prostate.onnx@sha256:abc",
@@ -48,9 +48,9 @@ def execution_body(
 ) -> dict[str, object]:
     return {
         "id": "execution-1",
-        "analysis_id": "prostate-heatmap",
+        "pipeline_id": "prostate-heatmap",
         "models": ["prostate-classifier-1"],
-        "analysis_digest": "a1b2c3",
+        "pipeline_digest": "a1b2c3",
         "status": status,
         "configuration": {"stride_fraction": 1.0},
         "result": result,
@@ -73,8 +73,8 @@ def api_error(code: str, status_code: int) -> httpx.Response:
     )
 
 
-def heatmap_request() -> AnalysisRequest:
-    return AnalysisRequest(
+def heatmap_request() -> PipelineRequest:
+    return PipelineRequest(
         inputs={
             "slide": SharedPathInput("slides/input.svs"),
             "region_of_interest": SharedPathInput("masks/roi.tiff"),
@@ -85,7 +85,7 @@ def heatmap_request() -> AnalysisRequest:
     )
 
 
-# GET /v1/analyses as model-service answers it for the prostate heatmap.
+# GET /v1/pipelines as model-service answers it for the prostate heatmap.
 PROSTATE_HEATMAP = {
     "id": "prostate-heatmap",
     "summary": "Scores each tile of a prostate slide into a heatmap.",
@@ -111,12 +111,12 @@ PROSTATE_HEATMAP = {
         "properties": {"stride_fraction": {"type": "number", "default": 0.5}},
     },
     "models": ["prostate-classifier-1"],
-    "exposure": {},
+    "providers": {},
 }
 
 
-class AnalysisCatalogTests(unittest.TestCase):
-    def test_analyses_list_inputs_outputs_settings_and_models(self) -> None:
+class PipelineCatalogTests(unittest.TestCase):
+    def test_pipelines_list_inputs_outputs_settings_and_models(self) -> None:
         paths: list[str] = []
 
         def handler(request: httpx.Request) -> httpx.Response:
@@ -126,35 +126,35 @@ class AnalysisCatalogTests(unittest.TestCase):
         with rationai.Client(
             base_url="http://model-service", transport=httpx.MockTransport(handler)
         ) as client:
-            (analysis,) = client.analyses.list()
+            (pipeline,) = client.pipelines.list()
 
-        self.assertEqual(paths, ["/v1/analyses"])
-        self.assertEqual(analysis.id, "prostate-heatmap")
+        self.assertEqual(paths, ["/v1/pipelines"])
+        self.assertEqual(pipeline.id, "prostate-heatmap")
         self.assertEqual(
-            analysis.inputs,
+            pipeline.inputs,
             {
-                "slide": AnalysisInput(required=True),
-                "region_of_interest": AnalysisInput(required=False),
+                "slide": PipelineInput(required=True),
+                "region_of_interest": PipelineInput(required=False),
             },
         )
         self.assertEqual(
-            analysis.outputs["heatmap"],
-            AnalysisOutput(
+            pipeline.outputs["heatmap"],
+            PipelineOutput(
                 kind=OutputKind.SHARED_ARTIFACT,
                 format="score_grid",
                 media_type="application/vnd.rationai.score-grid+npz; version=1",
             ),
         )
-        self.assertEqual(analysis.settings["stride_fraction"], 0.5)
+        self.assertEqual(pipeline.settings["stride_fraction"], 0.5)
         self.assertEqual(
-            analysis.settings_schema["properties"],
+            pipeline.settings_schema["properties"],
             {"stride_fraction": {"type": "number", "default": 0.5}},
         )
-        self.assertEqual(analysis.models, ["prostate-classifier-1"])
-        self.assertEqual(analysis.exposure, {})
+        self.assertEqual(pipeline.models, ["prostate-classifier-1"])
+        self.assertEqual(pipeline.providers, {})
 
 
-class AnalysisRunTests(unittest.TestCase):
+class PipelineRunTests(unittest.TestCase):
     def test_run_posts_the_request_without_a_model_and_parses_the_outputs(
         self,
     ) -> None:
@@ -167,13 +167,13 @@ class AnalysisRunTests(unittest.TestCase):
         with rationai.Client(
             base_url="http://model-service", transport=httpx.MockTransport(handler)
         ) as client:
-            result = client.analyses.run(
+            result = client.pipelines.run(
                 "prostate-heatmap", heatmap_request(), run_timeout_seconds=30
             )
 
         (sent,) = captured
         self.assertEqual(
-            (sent.method, sent.url.path), ("POST", "/v1/analyses/prostate-heatmap/run")
+            (sent.method, sent.url.path), ("POST", "/v1/pipelines/prostate-heatmap/run")
         )
         body = json.loads(sent.content)
         deadline = datetime.fromisoformat(body.pop("deadline_at"))
@@ -202,9 +202,9 @@ class AnalysisRunTests(unittest.TestCase):
         )
         self.assertEqual(result.outputs["summary"], InlineOutput({"tiles": 42}))
         self.assertEqual(
-            result.served_models,
+            result.models,
             {
-                "prostate-classifier-1": ServedModelRun(
+                "prostate-classifier-1": ModelRun(
                     digest="d1e2f3",
                     weights_revision="file:///weights/prostate.onnx@sha256:abc",
                     execution_providers=[
@@ -215,7 +215,7 @@ class AnalysisRunTests(unittest.TestCase):
             },
         )
 
-    def test_a_result_must_say_what_its_served_models_ran(self) -> None:
+    def test_a_result_must_say_what_its_models_ran(self) -> None:
         ran: dict[str, object] = {
             "digest": "d1e2f3",
             "weights_revision": "local@1",
@@ -223,15 +223,15 @@ class AnalysisRunTests(unittest.TestCase):
         }
         broken_results: tuple[dict[str, object], ...] = (
             {"outputs": {}},
-            {"outputs": {}, "served_models": {"m": ran | {"digest": ""}}},
+            {"outputs": {}, "models": {"m": ran | {"digest": ""}}},
             {
                 "outputs": {},
-                "served_models": {"m": ran | {"execution_providers": None}},
+                "models": {"m": ran | {"execution_providers": None}},
             },
         )
         for broken in broken_results:
             with self.subTest(broken=broken), self.assertRaises(ValueError):
-                AnalysisResult.from_dict(broken)
+                PipelineResult.from_dict(broken)
 
     def test_optional_fields_are_left_out_of_the_body(self) -> None:
         bodies: list[dict[str, object]] = []
@@ -240,33 +240,33 @@ class AnalysisRunTests(unittest.TestCase):
             bodies.append(json.loads(request.content))
             return httpx.Response(200, json=RESULT)
 
-        request = AnalysisRequest(
+        request = PipelineRequest(
             inputs={"slide": SharedPathInput("slide.svs")},
             input_access=InputAccess("shared_storage", {"root": "/shared"}),
         )
         with rationai.Client(
             base_url="http://model-service", transport=httpx.MockTransport(handler)
         ) as client:
-            client.analyses.run("prostate-heatmap", request)
+            client.pipelines.run("prostate-heatmap", request)
 
         self.assertNotIn("configuration", bodies[0])
         self.assertNotIn("output_path", bodies[0])
 
 
-class AnalysisErrorTests(unittest.TestCase):
+class PipelineErrorTests(unittest.TestCase):
     def test_api_errors_have_distinct_exception_types(self) -> None:
         cases = (
-            ("unknown_analysis", 404, rationai.UnknownAnalysisError),
+            ("unknown_pipeline", 404, rationai.UnknownPipelineError),
             ("invalid_request", 422, rationai.InvalidRequestError),
             (
-                "analysis_runner_backpressure",
+                "pipeline_runner_backpressure",
                 429,
-                rationai.AnalysisRunnerBackpressureError,
+                rationai.PipelineRunnerBackpressureError,
             ),
             (
-                "analysis_runner_unavailable",
+                "pipeline_runner_unavailable",
                 503,
-                rationai.AnalysisRunnerUnavailableError,
+                rationai.PipelineRunnerUnavailableError,
             ),
             ("schedule_conflict", 409, rationai.ScheduleConflictError),
             ("scheduling_unavailable", 503, rationai.SchedulingUnavailableError),
@@ -286,7 +286,7 @@ class AnalysisErrorTests(unittest.TestCase):
                 ) as client,
                 self.assertRaises(error_type) as raised,
             ):
-                client.analyses.schedule(
+                client.pipelines.schedule(
                     "prostate-heatmap", heatmap_request(), idempotency_key="k"
                 )
             self.assertEqual(raised.exception.code, code)
@@ -303,14 +303,14 @@ class AnalysisErrorTests(unittest.TestCase):
             ) as client,
             self.assertRaises(rationai.RationAIAPIError) as raised,
         ):
-            client.analyses.run("prostate-heatmap", heatmap_request())
+            client.pipelines.run("prostate-heatmap", heatmap_request())
 
         self.assertEqual(raised.exception.code, "model_contract_mismatch")
         self.assertEqual(raised.exception.request_id, "7f3c")
 
 
-class AnalysisScheduleTests(unittest.TestCase):
-    def test_schedule_names_the_analysis_and_reports_its_identity(self) -> None:
+class PipelineScheduleTests(unittest.TestCase):
+    def test_schedule_names_the_pipeline_and_reports_its_identity(self) -> None:
         captured: list[httpx.Request] = []
 
         def handler(request: httpx.Request) -> httpx.Response:
@@ -322,7 +322,7 @@ class AnalysisScheduleTests(unittest.TestCase):
         with rationai.Client(
             base_url="http://model-service", transport=httpx.MockTransport(handler)
         ) as client:
-            scheduled = client.analyses.schedule(
+            scheduled = client.pipelines.schedule(
                 "prostate-heatmap",
                 heatmap_request(),
                 requested_timeout_seconds=600,
@@ -332,7 +332,7 @@ class AnalysisScheduleTests(unittest.TestCase):
         (sent,) = captured
         self.assertEqual(
             (sent.method, sent.url.path),
-            ("POST", "/v1/analyses/prostate-heatmap/schedule"),
+            ("POST", "/v1/pipelines/prostate-heatmap/schedule"),
         )
         self.assertEqual(sent.headers["idempotency-key"], "heatmap-001")
         body = json.loads(sent.content)
@@ -342,9 +342,9 @@ class AnalysisScheduleTests(unittest.TestCase):
         self.assertTrue(scheduled.created)
         self.assertEqual(scheduled.idempotency_key, "heatmap-001")
         execution = scheduled.execution
-        self.assertEqual(execution.analysis_id, "prostate-heatmap")
+        self.assertEqual(execution.pipeline_id, "prostate-heatmap")
         self.assertEqual(execution.models, ["prostate-classifier-1"])
-        self.assertEqual(execution.analysis_digest, "a1b2c3")
+        self.assertEqual(execution.pipeline_digest, "a1b2c3")
         self.assertEqual(execution.status, ExecutionStatus.QUEUED)
 
     def test_generated_idempotency_key_is_reused_for_schedule_retry(self) -> None:
@@ -363,7 +363,7 @@ class AnalysisScheduleTests(unittest.TestCase):
         with rationai.Client(
             base_url="http://model-service", transport=httpx.MockTransport(handler)
         ) as client:
-            scheduled = client.analyses.schedule("prostate-heatmap", heatmap_request())
+            scheduled = client.pipelines.schedule("prostate-heatmap", heatmap_request())
 
         self.assertEqual(len(payloads), 2)
         self.assertEqual(payloads[0], payloads[1])
@@ -380,7 +380,7 @@ class AnalysisScheduleTests(unittest.TestCase):
                 )
             ),
         ) as client:
-            scheduled = client.analyses.schedule(
+            scheduled = client.pipelines.schedule(
                 "prostate-heatmap", heatmap_request(), idempotency_key="again"
             )
 

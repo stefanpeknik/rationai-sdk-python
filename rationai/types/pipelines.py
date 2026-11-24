@@ -1,4 +1,4 @@
-"""Analyses: what the catalog lists, what a run sends and what it returns."""
+"""Pipelines: what the catalog lists, what a run sends and what it returns."""
 
 from __future__ import annotations
 
@@ -60,20 +60,20 @@ class InputAccess:
 
 
 @dataclass(frozen=True, slots=True)
-class AnalysisRequest:
-    """The inputs of one analysis run, their access, settings and output path.
+class PipelineRequest:
+    """The inputs of one pipeline run, their access, settings and output path.
 
-    The analysis names the served models it calls, so a request names none.
-    `configuration` changes some of the analysis's settings for this run (see
-    `AnalysisInfo.settings_schema`); the rest keep the analysis's values.
+    The pipeline names the models it calls, so a request names none.
+    `configuration` changes some of the pipeline's settings for this run (see
+    `PipelineInfo.settings_schema`); the rest keep the pipeline's values.
     model-service checks them before it accepts the request, and a scheduled
     execution keeps them. `output_path` optionally places the output file.
 
     Attributes:
-        inputs: The analysis's inputs by name, e.g. "slide".
+        inputs: The pipeline's inputs by name, e.g. "slide".
         input_access: How model-service reaches them.
         output_path: Where the output file goes; None for the default place.
-        configuration: Settings that differ from the analysis's.
+        configuration: Settings that differ from the pipeline's.
     """
 
     inputs: dict[str, RunInput]
@@ -82,7 +82,7 @@ class AnalysisRequest:
     configuration: dict[str, JsonValue] | None = None
 
     def to_dict(self) -> dict[str, object]:
-        """The request body; the analysis is in the URL.
+        """The request body; the pipeline is in the URL.
 
         Returns:
             The JSON body.
@@ -128,11 +128,11 @@ type RunOutput = InlineOutput | SharedArtifact
 
 
 @dataclass(frozen=True, slots=True)
-class ServedModelRun:
-    """What a served model ran during a run.
+class ModelRun:
+    """What a model ran during a run.
 
     Attributes:
-        digest: The served model's declaration digest.
+        digest: The model's declaration digest.
         weights_revision: The weights it loaded, e.g. `<repo>@<commit>`.
         execution_providers: What its runtime actually ran on: ONNX Runtime's
             providers in priority order, or the torch device.
@@ -144,20 +144,20 @@ class ServedModelRun:
 
 
 @dataclass(frozen=True, slots=True)
-class AnalysisResult:
+class PipelineResult:
     """What a run produced.
 
     Attributes:
-        outputs: Each output by the name the analysis gives it.
-        served_models: What each served model the analysis called ran, by
-            served-model ID; empty for an analysis that calls none.
+        outputs: Each output by the name the pipeline gives it.
+        models: What each model the pipeline called ran, by
+            model ID; empty for a pipeline that calls none.
     """
 
     outputs: dict[str, RunOutput]
-    served_models: dict[str, ServedModelRun]
+    models: dict[str, ModelRun]
 
     @classmethod
-    def from_dict(cls, value: object) -> AnalysisResult:
+    def from_dict(cls, value: object) -> PipelineResult:
         """Parse a run result from the API.
 
         Args:
@@ -171,19 +171,16 @@ class AnalysisResult:
         """
         values = mapping(value, "result")
         outputs = mapping(values.get("outputs"), "result outputs")
-        served_models = mapping(values.get("served_models"), "result served_models")
+        models = mapping(values.get("models"), "result models")
         return cls(
             {name: _output(output) for name, output in outputs.items()},
-            {
-                model_id: _served_model_run(ran)
-                for model_id, ran in served_models.items()
-            },
+            {model_id: _model_run(ran) for model_id, ran in models.items()},
         )
 
 
 @dataclass(frozen=True, slots=True)
-class AnalysisInput:
-    """An analysis input, as the catalog lists it.
+class PipelineInput:
+    """A pipeline input, as the catalog lists it.
 
     Attributes:
         required: Whether a run must give it.
@@ -193,8 +190,8 @@ class AnalysisInput:
 
 
 @dataclass(frozen=True, slots=True)
-class AnalysisOutput:
-    """An analysis output, as the catalog lists it.
+class PipelineOutput:
+    """A pipeline output, as the catalog lists it.
 
     Attributes:
         kind: How it is returned; a file on shared storage today.
@@ -208,82 +205,82 @@ class AnalysisOutput:
 
 
 @dataclass(frozen=True, slots=True)
-class AnalysisInfo:
-    """A deployed analysis: its inputs, outputs, settings and served models.
+class PipelineInfo:
+    """A deployed pipeline: its inputs, outputs, settings and models.
 
     Attributes:
-        id: The analysis ID, e.g. "prostate-heatmap".
+        id: The pipeline ID, e.g. "prostate-heatmap".
         summary: What it does.
         inputs: What a run reads, by name.
         outputs: What a run writes, by name, each with its data format.
-        settings: The per-run settings with the analysis's values.
+        settings: The per-run settings with the pipeline's values.
         settings_schema: The JSON Schema of the `configuration` a run may
             send, with a description of each setting.
-        models: The served models it calls, in step order.
-        exposure: Where else it is offered, e.g. EMPAIA; empty for nowhere.
+        models: The models it calls, in step order.
+        providers: Where else it is offered (its file's `providers`), e.g. EMPAIA; empty for nowhere.
     """
 
     id: str
     summary: str
-    inputs: dict[str, AnalysisInput]
-    outputs: dict[str, AnalysisOutput]
+    inputs: dict[str, PipelineInput]
+    outputs: dict[str, PipelineOutput]
     settings: dict[str, JsonValue]
     settings_schema: dict[str, JsonValue]
     models: list[str]
-    exposure: dict[str, JsonValue]
+    providers: dict[str, JsonValue]
 
     @classmethod
-    def from_dict(cls, value: object) -> AnalysisInfo:
-        """Parse an analysis from `GET /v1/analyses`.
+    def from_dict(cls, value: object) -> PipelineInfo:
+        """Parse a pipeline from `GET /v1/pipelines`.
 
         Args:
             value: The decoded JSON object.
 
         Returns:
-            The analysis.
+            The pipeline.
 
         Raises:
-            ValueError: If the object is not an analysis.
+            ValueError: If the object is not a pipeline.
         """
-        values = mapping(value, "analysis")
+        values = mapping(value, "pipeline")
         return cls(
             id=string(values, "id"),
             summary=string(values, "summary"),
             inputs={
-                name: _analysis_input(item)
+                name: _pipeline_input(item)
                 for name, item in mapping(
-                    values.get("inputs"), "analysis inputs"
+                    values.get("inputs"), "pipeline inputs"
                 ).items()
             },
             outputs={
-                name: _analysis_output(item)
+                name: _pipeline_output(item)
                 for name, item in mapping(
-                    values.get("outputs"), "analysis outputs"
+                    values.get("outputs"), "pipeline outputs"
                 ).items()
             },
-            settings=mapping(values.get("settings"), "analysis settings"),
+            settings=mapping(values.get("settings"), "pipeline settings"),
             settings_schema=mapping(
-                values.get("settings_schema"), "analysis settings_schema"
+                values.get("settings_schema"), "pipeline settings_schema"
             ),
             models=strings(values, "models"),
-            exposure=mapping(values.get("exposure"), "analysis exposure"),
+            providers=mapping(values.get("providers"), "pipeline providers"),
         )
 
 
-def _analysis_input(value: object) -> AnalysisInput:
-    required = mapping(value, "analysis input").get("required")
+def _pipeline_input(value: object) -> PipelineInput:
+    required = mapping(value, "pipeline input").get("required")
     if not isinstance(required, bool):
-        raise ValueError("analysis input required must be a boolean")
-    return AnalysisInput(required)
+        raise ValueError("pipeline input required must be a boolean")
+    return PipelineInput(required)
 
 
-def _analysis_output(value: object) -> AnalysisOutput:
-    values = mapping(value, "analysis output")
+def _pipeline_output(value: object) -> PipelineOutput:
+    values = mapping(value, "pipeline output")
     try:
         kind = OutputKind(string(values, "kind"))
     except ValueError as error:
-        raise ValueError("analysis output has an unknown kind") from error
-    return AnalysisOutput(
+        raise ValueError("pipeline output has an unknown kind") from error
+    return PipelineOutput(
         kind=kind,
         format=string(values, "format"),
         media_type=string(values, "media_type"),
@@ -305,9 +302,9 @@ def _output(value: object) -> RunOutput:
     raise ValueError("output has an unknown kind")
 
 
-def _served_model_run(value: object) -> ServedModelRun:
-    values = mapping(value, "served model run")
-    return ServedModelRun(
+def _model_run(value: object) -> ModelRun:
+    values = mapping(value, "model run")
+    return ModelRun(
         digest=string(values, "digest"),
         weights_revision=string(values, "weights_revision"),
         execution_providers=strings(values, "execution_providers"),

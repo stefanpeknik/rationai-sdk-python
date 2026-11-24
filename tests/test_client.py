@@ -6,20 +6,20 @@ import httpx
 
 import rationai
 from rationai.types import ExecutionStatus, SharedArtifact
-from tests.test_analyses import (
+from tests.test_models import PROSTATE_CLASSIFIER
+from tests.test_pipelines import (
     PROSTATE_HEATMAP,
     RESULT,
     execution_body,
     heatmap_request,
 )
-from tests.test_models import PROSTATE_CLASSIFIER
 
 
 def model_service(requests: list[tuple[str, str]]) -> httpx.MockTransport:
     def handler(request: httpx.Request) -> httpx.Response:
         requests.append((request.method, request.url.path))
         path = request.url.path
-        if path.endswith("/v1/analyses"):
+        if path.endswith("/v1/pipelines"):
             return httpx.Response(200, json=[PROSTATE_HEATMAP])
         if path.endswith("/run"):
             return httpx.Response(200, json=RESULT)
@@ -38,9 +38,9 @@ def model_service(requests: list[tuple[str, str]]) -> httpx.MockTransport:
 
 PREFIXED_CALLS = [
     ("GET", "/model-service/v1/models/prostate-classifier-1"),
-    ("GET", "/model-service/v1/analyses"),
-    ("POST", "/model-service/v1/analyses/prostate-heatmap/run"),
-    ("POST", "/model-service/v1/analyses/prostate-heatmap/schedule"),
+    ("GET", "/model-service/v1/pipelines"),
+    ("POST", "/model-service/v1/pipelines/prostate-heatmap/run"),
+    ("POST", "/model-service/v1/pipelines/prostate-heatmap/schedule"),
     ("GET", "/model-service/v1/executions/execution-1"),
     ("POST", "/model-service/v1/executions/execution-1/cancel"),
 ]
@@ -54,9 +54,9 @@ class ClientTests(unittest.TestCase):
             transport=model_service(requests),
         ) as client:
             client.models.get("prostate-classifier-1")
-            client.analyses.list()
-            client.analyses.run("prostate-heatmap", heatmap_request())
-            scheduled = client.analyses.schedule("prostate-heatmap", heatmap_request())
+            client.pipelines.list()
+            client.pipelines.run("prostate-heatmap", heatmap_request())
+            scheduled = client.pipelines.schedule("prostate-heatmap", heatmap_request())
             client.executions.get(scheduled.execution.id)
             client.executions.cancel(scheduled.execution.id)
 
@@ -79,19 +79,19 @@ class AsyncClientTests(unittest.IsolatedAsyncioTestCase):
             transport=model_service(requests),
         ) as client:
             await client.models.get("prostate-classifier-1")
-            (analysis,) = await client.analyses.list()
-            result = await client.analyses.run("prostate-heatmap", heatmap_request())
-            scheduled = await client.analyses.schedule(
+            (pipeline,) = await client.pipelines.list()
+            result = await client.pipelines.run("prostate-heatmap", heatmap_request())
+            scheduled = await client.pipelines.schedule(
                 "prostate-heatmap", heatmap_request(), idempotency_key="async-request"
             )
             await client.executions.get(scheduled.execution.id)
             cancelled = await client.executions.cancel(scheduled.execution.id)
 
         self.assertEqual(requests, PREFIXED_CALLS)
-        self.assertEqual(analysis.id, "prostate-heatmap")
+        self.assertEqual(pipeline.id, "prostate-heatmap")
         self.assertIsInstance(result.outputs["heatmap"], SharedArtifact)
         self.assertEqual(scheduled.idempotency_key, "async-request")
-        self.assertEqual(scheduled.execution.analysis_id, "prostate-heatmap")
+        self.assertEqual(scheduled.execution.pipeline_id, "prostate-heatmap")
         self.assertEqual(cancelled.status, ExecutionStatus.CANCELLED)
 
 

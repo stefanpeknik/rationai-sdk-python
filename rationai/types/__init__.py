@@ -1,18 +1,3 @@
-from rationai.types.analyses import (
-    AnalysisInfo,
-    AnalysisInput,
-    AnalysisOutput,
-    AnalysisRequest,
-    AnalysisResult,
-    InlineOutput,
-    InputAccess,
-    InputKind,
-    OutputKind,
-    ProviderInput,
-    ServedModelRun,
-    SharedArtifact,
-    SharedPathInput,
-)
 from rationai.types.executions import (
     Execution,
     ExecutionError,
@@ -21,15 +6,25 @@ from rationai.types.executions import (
     ScheduledExecution,
 )
 from rationai.types.models import ModelInfo
+from rationai.types.pipelines import (
+    InlineOutput,
+    InputAccess,
+    InputKind,
+    ModelRun,
+    OutputKind,
+    PipelineInfo,
+    PipelineInput,
+    PipelineOutput,
+    PipelineRequest,
+    PipelineResult,
+    ProviderInput,
+    SharedArtifact,
+    SharedPathInput,
+)
 from rationai.types.qc import SlideCheckConfig, SlideCheckResult
 
 
 __all__ = [
-    "AnalysisInfo",
-    "AnalysisInput",
-    "AnalysisOutput",
-    "AnalysisRequest",
-    "AnalysisResult",
     "Execution",
     "ExecutionError",
     "ExecutionErrorCode",
@@ -38,10 +33,15 @@ __all__ = [
     "InputAccess",
     "InputKind",
     "ModelInfo",
+    "ModelRun",
     "OutputKind",
+    "PipelineInfo",
+    "PipelineInput",
+    "PipelineOutput",
+    "PipelineRequest",
+    "PipelineResult",
     "ProviderInput",
     "ScheduledExecution",
-    "ServedModelRun",
     "SharedArtifact",
     "SharedPathInput",
     "SlideCheckConfig",

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from rationai.types._parse import JsonValue, mapping, string, strings
-from rationai.types.analyses import AnalysisResult
+from rationai.types.pipelines import PipelineResult
 
 
 class ExecutionStatus(StrEnum):
@@ -20,7 +20,7 @@ class ExecutionStatus(StrEnum):
 class ExecutionErrorCode(StrEnum):
     """Error codes model-service records on a failed execution.
 
-    The scheduler's own codes come first, then the analysis runner's. An
+    The scheduler's own codes come first, then the pipeline runner's. An
     integration may record codes of its own, so `ExecutionError.code` stays a
     plain string; compare it against these members for the known ones.
     """
@@ -33,16 +33,16 @@ class ExecutionErrorCode(StrEnum):
     """The execution's own deadline passed."""
     PROTECTED_CONTEXT_UNREADABLE = "protected_context_unreadable"
     RUN_DEADLINE_EXCEEDED = "run_deadline_exceeded"
-    """The run's deadline passed inside the analysis runner."""
+    """The run's deadline passed inside the pipeline runner."""
     RUN_INTERNAL_ERROR = "run_internal_error"
     INPUT_UNAVAILABLE = "input_unavailable"
     MODEL_FAILED = "model_failed"
     MODEL_CONTRACT_MISMATCH = "model_contract_mismatch"
-    """A served model runs another declaration than the one admitted."""
+    """A model runs another declaration than the one admitted."""
     INVALID_MODEL_OUTPUT = "invalid_model_output"
     INVALID_RUN_REQUEST = "invalid_run_request"
-    """The analysis runner refused the stored request."""
-    ANALYSIS_RUNNER_UNAVAILABLE = "analysis_runner_unavailable"
+    """The pipeline runner refused the stored request."""
+    PIPELINE_RUNNER_UNAVAILABLE = "pipeline_runner_unavailable"
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,13 +60,13 @@ class ExecutionError:
 
 @dataclass(frozen=True, slots=True)
 class Execution:
-    """A durable run of an analysis.
+    """A durable run of a pipeline.
 
     Attributes:
         id: Execution ID.
-        analysis_id: The analysis it runs.
-        models: The served models the analysis calls.
-        analysis_digest: The digest of the analysis as model-service resolved
+        pipeline_id: The pipeline it runs.
+        models: The models the pipeline calls.
+        pipeline_digest: The digest of the pipeline as model-service resolved
             it when it accepted the execution.
         status: Current status.
         configuration: Every setting the run uses, fixed when the execution
@@ -78,12 +78,12 @@ class Execution:
     """
 
     id: str
-    analysis_id: str
+    pipeline_id: str
     models: list[str]
-    analysis_digest: str
+    pipeline_digest: str
     status: ExecutionStatus
     configuration: dict[str, JsonValue] | None = None
-    result: AnalysisResult | None = None
+    result: PipelineResult | None = None
     error: ExecutionError | None = None
     provider_pending: bool = False
 
@@ -122,9 +122,9 @@ class Execution:
             raise ValueError("execution provider_pending must be a boolean")
         return cls(
             id=string(values, "id"),
-            analysis_id=string(values, "analysis_id"),
+            pipeline_id=string(values, "pipeline_id"),
             models=strings(values, "models"),
-            analysis_digest=string(values, "analysis_digest"),
+            pipeline_digest=string(values, "pipeline_digest"),
             status=status,
             configuration=(
                 mapping(raw_configuration, "execution configuration")
@@ -132,7 +132,7 @@ class Execution:
                 else None
             ),
             result=(
-                AnalysisResult.from_dict(raw_result) if raw_result is not None else None
+                PipelineResult.from_dict(raw_result) if raw_result is not None else None
             ),
             error=_execution_error(raw_error) if raw_error is not None else None,
             provider_pending=provider_pending,

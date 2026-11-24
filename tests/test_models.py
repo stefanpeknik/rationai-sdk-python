@@ -18,12 +18,12 @@ PROSTATE_CLASSIFIER = {
         "output": {"kind": "scores", "channels": 1, "size": 1, "range": [0, 1]},
     },
     "digest": "10a8ee8a2b15a8e79d1e304eddf97b0ec8243c1dbd27bf94054ba3e4f256e557",
-    "analyses": ["prostate-heatmap"],
+    "pipelines": ["prostate-heatmap"],
 }
 
 
 class ModelCatalogTests(unittest.TestCase):
-    def test_served_models_list_their_declaration_digest_and_analyses(self) -> None:
+    def test_models_list_their_declaration_digest_and_pipelines(self) -> None:
         paths: list[str] = []
 
         def handler(request: httpx.Request) -> httpx.Response:
@@ -55,7 +55,7 @@ class ModelCatalogTests(unittest.TestCase):
         self.assertEqual(listed.id, "prostate-classifier-1")
         self.assertEqual(listed.declaration["input"], {"tile_size": 512, "mpp": 0.468})
         self.assertEqual(listed.digest, PROSTATE_CLASSIFIER["digest"])
-        self.assertEqual(listed.analyses, ["prostate-heatmap"])
+        self.assertEqual(listed.pipelines, ["prostate-heatmap"])
 
     def test_a_model_without_its_declaration_or_digest_is_refused(self) -> None:
         for field in ("declaration", "digest"):

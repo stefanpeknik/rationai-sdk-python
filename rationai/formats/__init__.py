@@ -1,6 +1,6 @@
-"""Readers for the data formats analyses write.
+"""Readers for the data formats pipelines write.
 
-Each output in `AnalysisInfo.outputs` names its format and versioned media
+Each output in `PipelineInfo.outputs` names its format and versioned media
 type, and a `SharedArtifact` carries the media type it was stored with. A
 reader takes that media type and refuses a version it doesn't know, so a
 layout change can't be read as the old one. The modules mirror model-service's

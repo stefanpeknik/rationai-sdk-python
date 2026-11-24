@@ -23,7 +23,7 @@ class Models(APIResource):
     def list(
         self, *, timeout: TimeoutTypes | UseClientDefault = USE_CLIENT_DEFAULT
     ) -> list[ModelInfo]:
-        """List the served models with their declarations and analyses.
+        """List the models with their declarations and pipelines.
 
         Args:
             timeout: HTTP timeout for the request.
@@ -48,7 +48,7 @@ class Models(APIResource):
             timeout: HTTP timeout for the request.
 
         Returns:
-            Its declaration, digest and the analyses that call it.
+            Its declaration, digest and the pipelines that call it.
 
         Raises:
             UnknownModelError: If the model is not deployed.
@@ -64,7 +64,7 @@ class AsyncModels(AsyncAPIResource):
     async def list(
         self, *, timeout: TimeoutTypes | UseClientDefault = USE_CLIENT_DEFAULT
     ) -> list[ModelInfo]:
-        """List the served models with their declarations and analyses.
+        """List the models with their declarations and pipelines.
 
         Args:
             timeout: HTTP timeout for the request.
@@ -89,7 +89,7 @@ class AsyncModels(AsyncAPIResource):
             timeout: HTTP timeout for the request.
 
         Returns:
-            Its declaration, digest and the analyses that call it.
+            Its declaration, digest and the pipelines that call it.
 
         Raises:
             UnknownModelError: If the model is not deployed.
