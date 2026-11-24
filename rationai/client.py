@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
 
 DEFAULT_MODEL_SERVICE_URL = (
-    "http://rayservice-model-api.rationai-jobs-ns.svc.cluster.local:8080"
+    "http://rayservice-model-control-plane.rationai-jobs-ns.svc.cluster.local:8080"
 )
 
 

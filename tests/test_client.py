@@ -62,10 +62,10 @@ class ClientTests(unittest.TestCase):
 
         self.assertEqual(requests, PREFIXED_CALLS)
 
-    def test_the_default_url_is_the_in_cluster_api_service(self) -> None:
-        # The Helm chart's `<release>-api` Service for release
+    def test_the_default_url_is_the_in_cluster_control_plane_service(self) -> None:
+        # The Helm chart's `<release>-control-plane` Service for release
         # rayservice-model in rationai-jobs-ns.
-        default = "http://rayservice-model-api.rationai-jobs-ns.svc.cluster.local:8080"
+        default = "http://rayservice-model-control-plane.rationai-jobs-ns.svc.cluster.local:8080"
         with rationai.Client() as client:
             self.assertEqual(client.base_url, default)
         self.assertEqual(rationai.AsyncClient().base_url, default)
