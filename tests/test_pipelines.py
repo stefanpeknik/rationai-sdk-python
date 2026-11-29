@@ -15,6 +15,7 @@ from rationai.types import (
     OutputKind,
     PipelineInput,
     PipelineOutput,
+    PipelineParameter,
     PipelineRequest,
     PipelineResult,
     SharedArtifact,
@@ -100,15 +101,16 @@ PROSTATE_HEATMAP = {
             "media_type": "application/vnd.rationai.score-grid+npz; version=1",
         }
     },
-    "settings": {
-        "min_tissue_fraction": 0.0,
-        "skip_background": True,
-        "stride_fraction": 0.5,
-    },
-    "settings_schema": {
-        "type": "object",
-        "additionalProperties": False,
-        "properties": {"stride_fraction": {"type": "number", "default": 0.5}},
+    "parameters": {
+        "stride_fraction": {
+            "schema": {
+                "type": "number",
+                "minimum": 0.05,
+                "maximum": 1,
+                "description": "How far apart tiles are.",
+            },
+            "default": 0.5,
+        },
     },
     "models": ["prostate-classifier-1"],
     "providers": {},
@@ -116,7 +118,7 @@ PROSTATE_HEATMAP = {
 
 
 class PipelineCatalogTests(unittest.TestCase):
-    def test_pipelines_list_inputs_outputs_settings_and_models(self) -> None:
+    def test_pipelines_list_inputs_output_parameters_and_models(self) -> None:
         paths: list[str] = []
 
         def handler(request: httpx.Request) -> httpx.Response:
@@ -145,10 +147,19 @@ class PipelineCatalogTests(unittest.TestCase):
                 media_type="application/vnd.rationai.score-grid+npz; version=1",
             ),
         )
-        self.assertEqual(pipeline.settings["stride_fraction"], 0.5)
         self.assertEqual(
-            pipeline.settings_schema["properties"],
-            {"stride_fraction": {"type": "number", "default": 0.5}},
+            pipeline.parameters,
+            {
+                "stride_fraction": PipelineParameter(
+                    schema={
+                        "type": "number",
+                        "minimum": 0.05,
+                        "maximum": 1,
+                        "description": "How far apart tiles are.",
+                    },
+                    default=0.5,
+                )
+            },
         )
         self.assertEqual(pipeline.models, ["prostate-classifier-1"])
         self.assertEqual(pipeline.providers, {})

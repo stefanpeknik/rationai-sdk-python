@@ -65,7 +65,7 @@ class PipelineRequest:
 
     The pipeline names the models it calls, so a request names none.
     `configuration` changes some of the pipeline's settings for this run (see
-    `PipelineInfo.settings_schema`); the rest keep the pipeline's values.
+    `PipelineInfo.parameters`); the rest keep the pipeline's values.
     model-service checks them before it accepts the request, and a scheduled
     execution keeps them. `output_path` optionally places the output file.
 
@@ -205,17 +205,30 @@ class PipelineOutput:
 
 
 @dataclass(frozen=True, slots=True)
+class PipelineParameter:
+    """A pipeline parameter, as the catalog lists it.
+
+    Attributes:
+        schema: The JSON Schema of its values: type, limits and description.
+        default: The value a run uses unless it sets one.
+    """
+
+    schema: dict[str, JsonValue]
+    default: JsonValue
+
+
+@dataclass(frozen=True, slots=True)
 class PipelineInfo:
-    """A deployed pipeline: its inputs, outputs, settings and models.
+    """A deployed pipeline: its inputs, output, parameters and models.
 
     Attributes:
         id: The pipeline ID, e.g. "prostate-heatmap".
         summary: What it does.
         inputs: What a run reads, by name.
-        outputs: What a run writes, by name, each with its data format.
-        settings: The per-run settings with the pipeline's values.
-        settings_schema: The JSON Schema of the `configuration` a run may
-            send, with a description of each setting.
+        outputs: What a run writes: the pipeline's one output, by its name,
+            with its data format.
+        parameters: What a run may set, by name, each with its schema and
+            default.
         models: The models it calls, in step order.
         providers: Where else it is offered (its file's `providers`), e.g. EMPAIA; empty for nowhere.
     """
@@ -224,8 +237,7 @@ class PipelineInfo:
     summary: str
     inputs: dict[str, PipelineInput]
     outputs: dict[str, PipelineOutput]
-    settings: dict[str, JsonValue]
-    settings_schema: dict[str, JsonValue]
+    parameters: dict[str, PipelineParameter]
     models: list[str]
     providers: dict[str, JsonValue]
 
@@ -258,10 +270,12 @@ class PipelineInfo:
                     values.get("outputs"), "pipeline outputs"
                 ).items()
             },
-            settings=mapping(values.get("settings"), "pipeline settings"),
-            settings_schema=mapping(
-                values.get("settings_schema"), "pipeline settings_schema"
-            ),
+            parameters={
+                name: _pipeline_parameter(item)
+                for name, item in mapping(
+                    values.get("parameters"), "pipeline parameters"
+                ).items()
+            },
             models=strings(values, "models"),
             providers=mapping(values.get("providers"), "pipeline providers"),
         )
@@ -272,6 +286,16 @@ def _pipeline_input(value: object) -> PipelineInput:
     if not isinstance(required, bool):
         raise ValueError("pipeline input required must be a boolean")
     return PipelineInput(required)
+
+
+def _pipeline_parameter(value: object) -> PipelineParameter:
+    values = mapping(value, "pipeline parameter")
+    default = values.get("default")
+    ensure_json(default, "pipeline parameter default")
+    return PipelineParameter(
+        schema=mapping(values.get("schema"), "pipeline parameter schema"),
+        default=default,
+    )
 
 
 def _pipeline_output(value: object) -> PipelineOutput:

@@ -43,7 +43,7 @@ class Pipelines(APIResource):
             timeout: HTTP timeout for the request.
 
         Returns:
-            Every pipeline with its inputs, outputs, settings and models.
+            Every pipeline with its inputs, output, parameters and models.
         """
         response = self._get("v1/pipelines", timeout=timeout)
         raise_for_api_error(response)
@@ -144,7 +144,7 @@ class AsyncPipelines(AsyncAPIResource):
             timeout: HTTP timeout for the request.
 
         Returns:
-            Every pipeline with its inputs, outputs, settings and models.
+            Every pipeline with its inputs, output, parameters and models.
         """
         response = await self._get("v1/pipelines", timeout=timeout)
         raise_for_api_error(response)
