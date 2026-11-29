@@ -53,7 +53,7 @@ def execution_body(
         "models": ["prostate-classifier-1"],
         "pipeline_digest": "a1b2c3",
         "status": status,
-        "configuration": {"stride_fraction": 1.0},
+        "parameters": {"stride_fraction": 1.0},
         "result": result,
         "error": error,
         "provider_pending": False,
@@ -82,7 +82,7 @@ def heatmap_request() -> PipelineRequest:
         },
         input_access=InputAccess(kind="shared_storage", state={"root": "/shared"}),
         output_path="outputs/heatmap.npz",
-        configuration={"stride_fraction": 1.0},
+        parameters={"stride_fraction": 1.0},
     )
 
 
@@ -204,7 +204,7 @@ class PipelineRunTests(unittest.TestCase):
                     "state": {"root": "/shared"},
                 },
                 "output_path": "outputs/heatmap.npz",
-                "configuration": {"stride_fraction": 1.0},
+                "parameters": {"stride_fraction": 1.0},
             },
         )
         self.assertEqual(
@@ -260,7 +260,7 @@ class PipelineRunTests(unittest.TestCase):
         ) as client:
             client.pipelines.run("prostate-heatmap", request)
 
-        self.assertNotIn("configuration", bodies[0])
+        self.assertNotIn("parameters", bodies[0])
         self.assertNotIn("output_path", bodies[0])
 
 
@@ -348,7 +348,7 @@ class PipelineScheduleTests(unittest.TestCase):
         self.assertEqual(sent.headers["idempotency-key"], "heatmap-001")
         body = json.loads(sent.content)
         self.assertEqual(body["requested_timeout_seconds"], 600)
-        self.assertEqual(body["configuration"], {"stride_fraction": 1.0})
+        self.assertEqual(body["parameters"], {"stride_fraction": 1.0})
         self.assertNotIn("deadline_at", body)
         self.assertTrue(scheduled.created)
         self.assertEqual(scheduled.idempotency_key, "heatmap-001")

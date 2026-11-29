@@ -61,11 +61,11 @@ class InputAccess:
 
 @dataclass(frozen=True, slots=True)
 class PipelineRequest:
-    """The inputs of one pipeline run, their access, settings and output path.
+    """The inputs of one pipeline run, their access, parameters and output path.
 
     The pipeline names the models it calls, so a request names none.
-    `configuration` changes some of the pipeline's settings for this run (see
-    `PipelineInfo.parameters`); the rest keep the pipeline's values.
+    `parameters` sets some of the pipeline's parameters for this run (see
+    `PipelineInfo.parameters`); the rest keep their defaults.
     model-service checks them before it accepts the request, and a scheduled
     execution keeps them. `output_path` optionally places the output file.
 
@@ -73,13 +73,13 @@ class PipelineRequest:
         inputs: The pipeline's inputs by name, e.g. "slide".
         input_access: How model-service reaches them.
         output_path: Where the output file goes; None for the default place.
-        configuration: Settings that differ from the pipeline's.
+        parameters: Parameter values that differ from the defaults, by name.
     """
 
     inputs: dict[str, RunInput]
     input_access: InputAccess
     output_path: str | None = None
-    configuration: dict[str, JsonValue] | None = None
+    parameters: dict[str, JsonValue] | None = None
 
     def to_dict(self) -> dict[str, object]:
         """The request body; the pipeline is in the URL.
@@ -93,8 +93,8 @@ class PipelineRequest:
         }
         if self.output_path is not None:
             body["output_path"] = self.output_path
-        if self.configuration is not None:
-            body["configuration"] = self.configuration
+        if self.parameters is not None:
+            body["parameters"] = self.parameters
         return body
 
 

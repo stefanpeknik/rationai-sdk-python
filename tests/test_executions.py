@@ -37,6 +37,7 @@ class ExecutionTests(unittest.TestCase):
         self.assertEqual(execution.pipeline_id, "prostate-heatmap")
         self.assertEqual(execution.models, ["prostate-classifier-1"])
         self.assertEqual(execution.pipeline_digest, "a1b2c3")
+        self.assertEqual(execution.parameters, {"stride_fraction": 1.0})
         self.assertEqual(execution.status, ExecutionStatus.SUCCEEDED)
         self.assertEqual(cancelled.result, execution.result)
         assert execution.result is not None

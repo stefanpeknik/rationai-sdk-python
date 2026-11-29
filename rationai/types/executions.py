@@ -69,8 +69,8 @@ class Execution:
         pipeline_digest: The digest of the pipeline as model-service resolved
             it when it accepted the execution.
         status: Current status.
-        configuration: Every setting the run uses, fixed when the execution
-            was accepted.
+        parameters: Every parameter value the run uses, fixed when the
+            execution was accepted.
         result: The outputs once the execution succeeded.
         error: Failure details once the execution failed.
         provider_pending: True while a failure or cancellation has not yet
@@ -82,7 +82,7 @@ class Execution:
     models: list[str]
     pipeline_digest: str
     status: ExecutionStatus
-    configuration: dict[str, JsonValue] | None = None
+    parameters: dict[str, JsonValue] | None = None
     result: PipelineResult | None = None
     error: ExecutionError | None = None
     provider_pending: bool = False
@@ -114,7 +114,7 @@ class Execution:
             status = ExecutionStatus(string(values, "status"))
         except ValueError as error:
             raise ValueError("execution has an unknown status") from error
-        raw_configuration = values.get("configuration")
+        raw_parameters = values.get("parameters")
         raw_result = values.get("result")
         raw_error = values.get("error")
         provider_pending = values.get("provider_pending", False)
@@ -126,9 +126,9 @@ class Execution:
             models=strings(values, "models"),
             pipeline_digest=string(values, "pipeline_digest"),
             status=status,
-            configuration=(
-                mapping(raw_configuration, "execution configuration")
-                if raw_configuration is not None
+            parameters=(
+                mapping(raw_parameters, "execution parameters")
+                if raw_parameters is not None
                 else None
             ),
             result=(

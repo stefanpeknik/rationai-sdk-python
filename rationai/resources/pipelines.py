@@ -61,7 +61,7 @@ class Pipelines(APIResource):
 
         Args:
             pipeline_id: The pipeline, e.g. "prostate-heatmap".
-            request: Inputs, their access, settings and output path.
+            request: Inputs, their access, parameters and output path.
             run_timeout_seconds: Server-side deadline from the time of this call.
             timeout: HTTP timeout; defaults to no timeout for this request.
 
@@ -93,7 +93,7 @@ class Pipelines(APIResource):
 
         Args:
             pipeline_id: The pipeline, e.g. "prostate-heatmap".
-            request: Inputs, their access, settings and output path.
+            request: Inputs, their access, parameters and output path.
             requested_timeout_seconds: Optional server-side execution deadline.
             idempotency_key: Recovery key; generated if omitted. Reuse the same
                 key after a client restart to recover an ambiguous submission.
@@ -162,7 +162,7 @@ class AsyncPipelines(AsyncAPIResource):
 
         Args:
             pipeline_id: The pipeline, e.g. "prostate-heatmap".
-            request: Inputs, their access, settings and output path.
+            request: Inputs, their access, parameters and output path.
             run_timeout_seconds: Server-side deadline from the time of this call.
             timeout: HTTP timeout; defaults to no timeout for this request.
 
@@ -194,7 +194,7 @@ class AsyncPipelines(AsyncAPIResource):
 
         Args:
             pipeline_id: The pipeline, e.g. "prostate-heatmap".
-            request: Inputs, their access, settings and output path.
+            request: Inputs, their access, parameters and output path.
             requested_timeout_seconds: Optional server-side execution deadline.
             idempotency_key: Recovery key; generated if omitted. Reuse the same
                 key after a client restart to recover an ambiguous submission.
