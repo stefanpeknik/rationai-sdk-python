@@ -2,11 +2,11 @@
 
 A pipeline is a deployed whole-slide job, such as `prostate-heatmap` or
 `virchow2-embeddings`. It names the models it calls, so a request only
-gives inputs, settings and an output path.
+gives inputs, parameters and an output path.
 
 `client.pipelines.list()` lists the deployed pipelines: each one's inputs, its
-outputs with their data formats, its settings with a JSON Schema of the ones a
-run may change, and its models.
+output with its data format, its parameters with their JSON Schemas and
+defaults, and its models.
 
 `client.pipelines.run` waits for the outputs on the request it opens.
 `client.pipelines.schedule` returns a durable execution that can be recovered
@@ -36,7 +36,7 @@ request = PipelineRequest(
     },
     output_path="outputs/heatmap.npz",
     input_access=InputAccess(kind="shared_storage", state={"root": "/shared"}),
-    configuration={"stride_fraction": 1.0},
+    parameters={"stride_fraction": 1.0},
 )
 
 mode = "scheduled"  # Change to "immediate" to wait for the result instead.

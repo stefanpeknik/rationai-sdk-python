@@ -5,12 +5,12 @@ inline string remains an inline value and is never guessed to be an artifact
 path.
 
 `PipelineRequest` contains inputs, input access, an optional `output_path` and
-optional `configuration`. `configuration` changes some of the pipeline's
-settings; `PipelineInfo.settings_schema` lists the ones a run may change, with
-their descriptions, and the rest keep the pipeline's values. model-service
-refuses a request with a setting the pipeline rejects (`InvalidRequestError`,
-whose message names the setting), and a scheduled execution reports every
-setting it runs with in `Execution.configuration`. Omitting `output_path` uses
+optional `parameters`. `parameters` sets some of the pipeline's parameters by
+name; `PipelineInfo.parameters` lists the ones a run may set, each with its
+JSON Schema and default, and the rest keep their defaults. model-service
+refuses a request with a value the pipeline rejects (`InvalidRequestError`,
+whose message names the parameter), and a scheduled execution reports every
+parameter value it runs with in `Execution.parameters`. Omitting `output_path` uses
 the pipeline's default destination.
 
 An `Execution` names the pipeline it runs (`pipeline_id`), the models

@@ -50,7 +50,7 @@ request = PipelineRequest(
 
 with rationai.Client() as client:
     for pipeline in client.pipelines.list():
-        print(pipeline.id, pipeline.models, list(pipeline.outputs))
+        print(pipeline.id, pipeline.models, list(pipeline.parameters))
     heatmap = client.pipelines.run("prostate-heatmap", request).outputs["heatmap"]
 
 grid = formats.read(heatmap.path, heatmap.media_type)

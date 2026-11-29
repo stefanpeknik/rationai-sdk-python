@@ -35,7 +35,7 @@ models: each model's declaration (with `tile_size` and `mpp` under
 ## Pipelines and their outputs
 
 `client.pipelines.list()` lists the deployed pipelines with their inputs,
-outputs, settings and models. `client.pipelines.run(...)` waits for the
+output, parameters and models. `client.pipelines.run(...)` waits for the
 outputs and `client.pipelines.schedule(...)` admits a durable execution. A
 file output is a `SharedArtifact` whose media type names its data format and
 version; `rationai.formats.read(path, media_type)` opens it and refuses a
