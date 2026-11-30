@@ -140,6 +140,10 @@ class RawInferenceTests(unittest.TestCase):
         )
         self.assertEqual(request.headers["x-input-shape"], "3,4,4")
         self.assertEqual(lz4.frame.decompress(request.content), tile().tobytes())
+        self.assertEqual(
+            request.extensions["timeout"],
+            {"connect": None, "read": None, "write": None, "pool": None},
+        )
         self.assertEqual(score.dtype, np.float32)
         np.testing.assert_array_equal(score, SCORE)
 

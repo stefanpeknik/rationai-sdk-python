@@ -62,8 +62,12 @@ Paths are resolved on the server's shared storage. To run a model over a
 whole slide, run a pipeline that calls it (`client.pipelines.run`, or
 `client.pipelines.schedule` for durable work). For one tile, `client.models.infer`
 sends the array to the model's Ray Serve route (`serve_base_url`, not model-service)
-and returns its float32 output. Pass the array in the dtype and shape the model
-declares; an image is channels first, so turn an `(h, w, 3)` tile around first:
+and returns its float32 output. Pass the array in the shape and dtype the model
+declares under `input`; an image is channels first and uint8 unless
+`input.dtype` says otherwise, so turn an `(h, w, 3)` tile around first. The
+server checks only the shape and the byte count, so an array of another dtype
+with the same byte count is read as the declared one. `infer` waits without a
+timeout, since a cold start can take minutes:
 
 ```python
 import numpy as np

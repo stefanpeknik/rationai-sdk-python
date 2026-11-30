@@ -42,13 +42,21 @@ bytes, C order, with its shape in the `x-input-shape` header, e.g.
 in `x-output-shape`, e.g. `1,1,1`, which `infer` returns as a numpy array;
 an embedding is always `(summaries, dim)`.
 
-The SDK sends the array as it is: it must have the dtype and shape the model
-declares under `input`. An image is channels first, a uint8
-`(3, height, width)` tile. `infer` does not turn an `(height, width, 3)`
-tile around for you, since a guess about the layout could send the wrong
-bytes for an input that happens to end in 3; use `np.moveaxis(tile, -1, 0)`.
+The SDK sends the array as it is: it must have the shape and dtype the model
+declares under `input`. An image is channels first, a `(3, height, width)`
+tile, and uint8 unless `input.dtype` says otherwise. `infer` does not turn an
+`(height, width, 3)` tile around for you, since a guess about the layout could
+send the wrong bytes for an input that happens to end in 3; use
+`np.moveaxis(tile, -1, 0)`. The server checks only the shape header and the
+byte count, not the dtype: an array of another dtype with the same byte count
+is read as the declared dtype, so pass that one.
+
 A missing or malformed `x-input-shape` is a 400 and a shape or body the
-model does not take a 422; both raise `InvalidRequestError`.
+model does not take a 422; both raise `InvalidRequestError`. A 500 or 503
+(a replica that is down, or an output that breaks the model's declaration)
+raises `httpx.HTTPStatusError`. `infer` waits without an HTTP timeout by
+default, like `pipelines.run`: the first request to a model scaled to zero
+waits for a worker, which can take minutes.
 
 ## Pipelines and their outputs
 

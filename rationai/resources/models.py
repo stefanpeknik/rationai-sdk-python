@@ -88,30 +88,35 @@ class Models(APIResource):
         model_id: str,
         array: NDArray[np.generic],
         *,
-        timeout: TimeoutTypes | UseClientDefault = USE_CLIENT_DEFAULT,
+        timeout: TimeoutTypes | UseClientDefault = None,
     ) -> NDArray[np.float32]:
         """Run one input through a model on its Ray Serve route.
 
-        The array is sent as it is, so it must already have the dtype and
-        shape the model declares under `input` (see `get`). An image is
-        channels first: a uint8 `(3, height, width)` tile, so turn an
-        `(height, width, 3)` one around with `np.moveaxis(tile, -1, 0)`.
+        The array is sent as it is, in the shape and dtype the model
+        declares under `input` (see `get`). An image is channels first and
+        uint8 unless `input.dtype` says otherwise: a `(3, height, width)`
+        tile, so turn an `(height, width, 3)` one around with
+        `np.moveaxis(tile, -1, 0)`. The server checks only the shape header
+        and the byte count, not the dtype: an array of another dtype with
+        the same byte count is read as the declared dtype, so pass that one.
 
         Args:
             model_id: Model ID, e.g. "virchow2".
-            array: The input in the model's declared dtype and shape.
-            timeout: HTTP timeout for the request. The first request to a
-                model scaled to zero waits for a worker, which can take
-                minutes.
+            array: The input in the model's declared shape and dtype.
+            timeout: HTTP timeout; defaults to no timeout for this request,
+                since the first request to a model scaled to zero waits for
+                a worker, which can take minutes.
 
         Returns:
             The model's float32 output in the shape it replied with, e.g.
             `(1, 1, 1)` for a score or `(summaries, dim)` for an embedding.
 
         Raises:
-            InvalidRequestError: If the model does not take the array's shape,
-                dtype or size.
+            InvalidRequestError: If the model does not take the array's shape
+                or byte count.
             UnknownModelError: If no model with that ID is served.
+            httpx.HTTPStatusError: For a 500 or 503, e.g. a replica that is
+                down or an output that breaks the model's declaration.
         """
         content, headers = _raw_request(array)
         response = self._post_serve(
@@ -174,30 +179,35 @@ class AsyncModels(AsyncAPIResource):
         model_id: str,
         array: NDArray[np.generic],
         *,
-        timeout: TimeoutTypes | UseClientDefault = USE_CLIENT_DEFAULT,
+        timeout: TimeoutTypes | UseClientDefault = None,
     ) -> NDArray[np.float32]:
         """Run one input through a model on its Ray Serve route.
 
-        The array is sent as it is, so it must already have the dtype and
-        shape the model declares under `input` (see `get`). An image is
-        channels first: a uint8 `(3, height, width)` tile, so turn an
-        `(height, width, 3)` one around with `np.moveaxis(tile, -1, 0)`.
+        The array is sent as it is, in the shape and dtype the model
+        declares under `input` (see `get`). An image is channels first and
+        uint8 unless `input.dtype` says otherwise: a `(3, height, width)`
+        tile, so turn an `(height, width, 3)` one around with
+        `np.moveaxis(tile, -1, 0)`. The server checks only the shape header
+        and the byte count, not the dtype: an array of another dtype with
+        the same byte count is read as the declared dtype, so pass that one.
 
         Args:
             model_id: Model ID, e.g. "virchow2".
-            array: The input in the model's declared dtype and shape.
-            timeout: HTTP timeout for the request. The first request to a
-                model scaled to zero waits for a worker, which can take
-                minutes.
+            array: The input in the model's declared shape and dtype.
+            timeout: HTTP timeout; defaults to no timeout for this request,
+                since the first request to a model scaled to zero waits for
+                a worker, which can take minutes.
 
         Returns:
             The model's float32 output in the shape it replied with, e.g.
             `(1, 1, 1)` for a score or `(summaries, dim)` for an embedding.
 
         Raises:
-            InvalidRequestError: If the model does not take the array's shape,
-                dtype or size.
+            InvalidRequestError: If the model does not take the array's shape
+                or byte count.
             UnknownModelError: If no model with that ID is served.
+            httpx.HTTPStatusError: For a 500 or 503, e.g. a replica that is
+                down or an output that breaks the model's declaration.
         """
         content, headers = _raw_request(array)
         response = await self._post_serve(
