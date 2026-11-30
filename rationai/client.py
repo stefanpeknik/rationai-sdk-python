@@ -16,11 +16,11 @@ if TYPE_CHECKING:
 
 
 DEFAULT_MODEL_SERVICE_URL = (
-    "http://rayservice-model-control-plane.rationai-jobs-ns.svc.cluster.local:8080"
+    "http://model-service-control-plane.rationai-jobs-ns.svc.cluster.local:8080"
 )
 # The same release's Ray Serve origin, where each model answers raw inference.
 DEFAULT_RAY_SERVE_URL = (
-    "http://rayservice-model-serve-svc.rationai-jobs-ns.svc.cluster.local:8000"
+    "http://model-service-serve-svc.rationai-jobs-ns.svc.cluster.local:8000"
 )
 
 
