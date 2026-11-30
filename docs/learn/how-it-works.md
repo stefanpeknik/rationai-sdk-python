@@ -14,10 +14,12 @@ At a high level:
 - `rationai.Client` wraps `httpx.Client` (synchronous, blocking I/O)
 - `rationai.AsyncClient` wraps `httpx.AsyncClient` (asynchronous, `await`-based)
 
-Each client holds two service base URLs:
+Each client holds three service base URLs:
 
 - `base_url`: the model catalog, pipelines and executions through one
   model-service origin
+- `serve_base_url`: the same release's Ray Serve origin, where each model
+  answers raw inference on `/<model-id>/`
 - `qc_base_url`: quality-control endpoints
 
 The `client.models`, `client.pipelines`, `client.executions`, and `client.qc`
@@ -32,6 +34,22 @@ Internally, requests are constructed by joining relative paths onto the configur
 models: each model's declaration (with `tile_size` and `mpp` under
 `input`), its digest and the pipelines that call it.
 
+`client.models.infer(model_id, array)` runs one input through a model. It
+skips model-service and posts to the model's Ray Serve route,
+`POST {serve_base_url}/<model-id>/`. The body is one LZ4 frame of the array's
+bytes, C order, with its shape in the `x-input-shape` header, e.g.
+`3,512,512`. The reply is one LZ4 frame of the float32 output with its shape
+in `x-output-shape`, e.g. `1,1,1`, which `infer` returns as a numpy array;
+an embedding is always `(summaries, dim)`.
+
+The SDK sends the array as it is: it must have the dtype and shape the model
+declares under `input`. An image is channels first, a uint8
+`(3, height, width)` tile. `infer` does not turn an `(height, width, 3)`
+tile around for you, since a guess about the layout could send the wrong
+bytes for an input that happens to end in 3; use `np.moveaxis(tile, -1, 0)`.
+A missing or malformed `x-input-shape` is a 400 and a shape or body the
+model does not take a 422; both raise `InvalidRequestError`.
+
 ## Pipelines and their outputs
 
 `client.pipelines.list()` lists the deployed pipelines with their inputs,
@@ -40,17 +58,6 @@ outputs and `client.pipelines.schedule(...)` admits a durable execution. A
 file output is a `SharedArtifact` whose media type names its data format and
 version; `rationai.formats.read(path, media_type)` opens it and refuses a
 version it doesn't know.
-
-model-service does not run single tiles. To get one model output for one tile,
-send it straight to the model's Ray Serve ingress (`POST /<model-id>/`); the
-SDK has no helper for that. The request body is one LZ4 frame of the input's
-bytes in the dtype and shape the model declares under `input`, C order (an
-image is channels first, `(3, height, width)`), with that shape in the
-`x-input-shape` header, e.g. `3,512,512`. The reply is one LZ4 frame of the
-float32 output with its shape in `x-output-shape`, e.g. `1,1,1`; an
-embedding is always `(summaries, dim)`. A missing or malformed
-`x-input-shape` is a 400, and a shape or body the model does not take is a
-422.
 
 ## Quality control (QC)
 
@@ -81,6 +88,8 @@ The SDK retries up to 3 times **only for HTTP 500** responses (using `tenacity`)
 ## Timeouts
 
 - The client defaults to a global `timeout=100` seconds.
+- `client.models.infer` uses the client timeout; the first request to a model
+  scaled to zero waits for a GPU worker, which can take minutes.
 - QC slide checks use a much larger default (`timeout=3600` seconds) because slide processing can take time.
 
 You can override:
@@ -96,7 +105,10 @@ You can override:
   subclass for a structured API error (`UnknownPipelineError` for a pipeline
   that isn't deployed). A failed synchronous run raises `RationAIAPIError`
   with the run's own code, such as `model_contract_mismatch`. An unrecognized
-  error body falls back to `httpx.HTTPStatusError`. Transport failures raise
+  error body falls back to `httpx.HTTPStatusError`.
+- `client.models.infer` raises `InvalidRequestError` for a 400 or 422 and
+  `UnknownModelError` for a 404 (no model on that route); any other error
+  status raises `httpx.HTTPStatusError`. Transport failures raise
   `httpx.TransportError`, except that exhausted scheduling retries become
   `SchedulingUnavailableError` with `status_code=None`.
 - A scheduled run's failure appears in `Execution.error` when polling; it

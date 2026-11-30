@@ -55,8 +55,9 @@ asyncio.run(main())
 ```
 
 To run a model over a slide, run a pipeline that calls it; see
-[Pipelines](../../reference/resources/pipelines.md). Single tiles go straight to
-the model's Ray Serve ingress (`POST /<model-id>/`), not through the SDK.
+[Pipelines](../../reference/resources/pipelines.md). For one tile, use
+`client.models.infer(model_id, array)`; see
+[Models](../../reference/resources/models.md).
 
 ## Common pitfalls
 
@@ -77,6 +78,7 @@ from rationai import Client
 
 client = Client(
     base_url="http://localhost:8080",
+    serve_base_url="http://localhost:8000",
     qc_base_url="http://localhost:8001",
     timeout=300,
 )

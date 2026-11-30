@@ -13,6 +13,7 @@ Comprehensive documentation is available at **[rationai.github.io/rationai-sdk-p
 ## Features
 
 - **Model catalog**: List models with `client.models.list()` or describe one with `client.models.get(model_id)`: its declaration, digest and the pipelines that call it.
+- **Raw inference**: Run one tile through a model with `client.models.infer(model_id, array)`, straight on the model's Ray Serve route.
 - **Quality Control**: Automated quality checks for Whole Slide Images (WSI).
 - **Pipelines**: Run a pipeline (e.g. `prostate-heatmap`, `virchow2-embeddings`), synchronously with `client.pipelines.run` or as durable work you poll later with `client.pipelines.schedule`. List them with `client.pipelines.list()`.
 - **Output readers**: Open `score_grid` and `embedding_table` outputs with `rationai.formats.read`; unknown format versions are refused.
@@ -59,11 +60,19 @@ print(grid.values.shape, grid.cell_size)
 
 Paths are resolved on the server's shared storage. To run a model over a
 whole slide, run a pipeline that calls it (`client.pipelines.run`, or
-`client.pipelines.schedule` for durable work). Raw per-tile inference does not go through
-model-service or this SDK: send the input straight to the model's Ray Serve ingress (`POST /<model-id>/`)
-as one LZ4 frame of its declared dtype and shape (an image channels first,
-`3,h,w`), with that shape in `x-input-shape`; the reply is one LZ4 frame of
-float32 with its shape in `x-output-shape`.
+`client.pipelines.schedule` for durable work). For one tile, `client.models.infer`
+sends the array to the model's Ray Serve route (`serve_base_url`, not model-service)
+and returns its float32 output. Pass the array in the dtype and shape the model
+declares; an image is channels first, so turn an `(h, w, 3)` tile around first:
+
+```python
+import numpy as np
+
+with rationai.Client() as client:
+    tile = np.zeros((224, 224, 3), dtype=np.uint8)  # virchow2 takes 224 px tiles
+    features = client.models.infer("virchow2", np.moveaxis(tile, -1, 0))
+print(features.shape)  # (2, 1280): the class token and the patch mean
+```
 
 For asynchronous usage, configuration options, and advanced features, please refer to the [documentation](https://rationai.github.io/rationai-sdk-python/).
 
