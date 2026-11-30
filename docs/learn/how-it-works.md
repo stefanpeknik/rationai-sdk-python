@@ -31,7 +31,7 @@ Internally, requests are constructed by joining relative paths onto the configur
 ## Models and raw tiles
 
 `client.models.list()` and `client.models.get(model_id)` read model-service's
-models: each model's declaration (with `tile_size` and `mpp` under
+models: each model's declaration (with the type, shape and mpp it takes under
 `input`), its digest and the pipelines that call it.
 
 `client.models.infer(model_id, array)` runs one input through a model. It

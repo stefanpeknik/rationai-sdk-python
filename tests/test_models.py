@@ -14,10 +14,23 @@ from rationai.types import ModelInfo
 PROSTATE_CLASSIFIER = {
     "id": "prostate-classifier-1",
     "declaration": {
-        "weights": {"use": "mlflow", "uri": "mlflow-artifacts:/169/model.onnx"},
-        "runtime": {"use": "onnx", "tensorrt": True},
-        "input": {"tile_size": 512, "mpp": 0.468},
-        "output": {"kind": "scores", "channels": 1, "size": 1, "range": [0, 1]},
+        "loader": {
+            "use": "mlflow",
+            "uri": "mlflow-artifacts:/65/aebc892f526047249b972f200bef4381/artifacts/checkpoints/epoch=0-step=6972/prostate_model_norm.onnx",
+            "sha256": "a4db8c01735c6b4b992e1735e4bf9c1749e6e1b9dffa20b8e020cd3f0cabc3b1",
+        },
+        "runtime": {
+            "use": "onnx",
+            "tensorrt": True,
+            "workspace_gib": 8,
+            "optimization_level": 3,
+            "threads": 4,
+        },
+        "post": [{"use": "class_scores"}],
+        "input": {"type": "image", "shape": [3, 512, 512], "mpp": 0.468},
+        "output": {"type": "scores", "shape": [1, 1, 1], "range": [0, 1]},
+        "batching": {"max_size": 256, "wait_s": 0.05},
+        "resources": {"gpus": 1, "cpus": 4, "memory_gib": 12},
     },
     "digest": "10a8ee8a2b15a8e79d1e304eddf97b0ec8243c1dbd27bf94054ba3e4f256e557",
     "pipelines": ["prostate-heatmap"],
@@ -55,7 +68,10 @@ class ModelCatalogTests(unittest.TestCase):
 
         self.assertEqual(single, listed)
         self.assertEqual(listed.id, "prostate-classifier-1")
-        self.assertEqual(listed.declaration["input"], {"tile_size": 512, "mpp": 0.468})
+        self.assertEqual(
+            listed.declaration["input"],
+            {"type": "image", "shape": [3, 512, 512], "mpp": 0.468},
+        )
         self.assertEqual(listed.digest, PROSTATE_CLASSIFIER["digest"])
         self.assertEqual(listed.pipelines, ["prostate-heatmap"])
 

@@ -1,8 +1,8 @@
 # Models
 
 `client.models` reads the catalog of models (`list` and `get`): each
-model's declaration (its model file as deployed, with `input` giving
-tile size and mpp), its digest and the pipelines that call it.
+model's declaration (its model file as deployed, with `input` giving the
+type, shape and mpp it takes), its digest and the pipelines that call it.
 
 `infer` runs one input through a model on its Ray Serve route,
 `POST {serve_base_url}/<model-id>/`, and returns the float32 output. The

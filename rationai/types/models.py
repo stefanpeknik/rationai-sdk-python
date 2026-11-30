@@ -14,7 +14,7 @@ class ModelInfo:
     Attributes:
         id: The model's ID, e.g. "virchow2".
         declaration: Its model file as deployed: loader, runtime,
-            `input` (tile size and mpp), `output`, batching and resources.
+            `input` (type, shape and mpp), `output`, batching and resources.
         digest: What decides its outputs; an execution's pipeline was
             resolved against it.
         pipelines: IDs of the deployed pipelines that call it.
