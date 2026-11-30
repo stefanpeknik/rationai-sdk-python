@@ -14,8 +14,8 @@ it:
 
 Cell (r, c) covers the level's pixels from (c, r) * cell_size; the grid may
 reach past the level's edge. An image of the slide's size is the grid scaled
-by `cell_size`. Several channels are allowed. model-service's `score_grid`
-sink writes it.
+by `cell_size`. Several channels are allowed. model-service's `stitch`
+gather writes it.
 """
 
 from __future__ import annotations

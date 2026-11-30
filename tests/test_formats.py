@@ -16,7 +16,7 @@ EMBEDDING_TABLE = "application/vnd.rationai.embedding-table+hdf5; version=3"
 
 
 def write_score_grid(path: Path) -> None:
-    # The layout model-service's score_grid sink writes (version 1).
+    # The layout model-service's stitch gather writes (version 1).
     np.savez_compressed(
         path,
         values=np.array([[[0.25, 1.0], [0.0, 0.5]]], dtype=np.float32),
@@ -90,7 +90,7 @@ HEADER = {
 def write_embedding_table(
     path: Path, summary_names: list[bytes], features: np.ndarray, **changes: object
 ) -> None:
-    # The layout model-service's embedding_table gather writes (version 3), with
+    # The layout model-service's stack gather writes (version 3), with
     # strings stored as bytes the way h5py hands back numpy string arrays.
     coordinates = np.array([[0, 0], [224, 0]], dtype=np.int64)
     with h5py.File(path, "w") as file:
