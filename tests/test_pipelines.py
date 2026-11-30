@@ -25,6 +25,8 @@ from rationai.types import (
 
 SCORE_GRID = "application/vnd.rationai.score-grid+npz; version=1"
 
+# What POST /v1/pipelines/prostate-heatmap/run answers: its one output and
+# what its model ran.
 RESULT = {
     "outputs": {
         "heatmap": {
@@ -32,7 +34,6 @@ RESULT = {
             "path": "/shared/outputs/heatmap.npz",
             "media_type": SCORE_GRID,
         },
-        "summary": {"kind": "inline", "value": {"tiles": 42}},
     },
     "models": {
         "prostate-classifier-1": {
@@ -211,7 +212,6 @@ class PipelineRunTests(unittest.TestCase):
             result.outputs["heatmap"],
             SharedArtifact("/shared/outputs/heatmap.npz", SCORE_GRID),
         )
-        self.assertEqual(result.outputs["summary"], InlineOutput({"tiles": 42}))
         self.assertEqual(
             result.models,
             {
@@ -225,6 +225,17 @@ class PipelineRunTests(unittest.TestCase):
                 )
             },
         )
+
+    def test_an_inline_output_carries_its_value(self) -> None:
+        result = PipelineResult.from_dict(
+            {
+                "outputs": {"summary": {"kind": "inline", "value": {"tiles": 42}}},
+                "models": {},
+            }
+        )
+
+        self.assertEqual(result.outputs, {"summary": InlineOutput({"tiles": 42})})
+        self.assertEqual(result.models, {})
 
     def test_a_result_must_say_what_its_models_ran(self) -> None:
         ran: dict[str, object] = {
