@@ -60,8 +60,10 @@ print(grid.values.shape, grid.cell_size)
 Paths are resolved on the server's shared storage. To run a model over a
 whole slide, run a pipeline that calls it (`client.pipelines.run`, or
 `client.pipelines.schedule` for durable work). Raw per-tile inference does not go through
-model-service or this SDK: send the LZ4-compressed uint8 RGB tile straight to
-the model's Ray Serve ingress (`POST /<model-id>/`).
+model-service or this SDK: send the input straight to the model's Ray Serve ingress (`POST /<model-id>/`)
+as one LZ4 frame of its declared dtype and shape (an image channels first,
+`3,h,w`), with that shape in `x-input-shape`; the reply is one LZ4 frame of
+float32 with its shape in `x-output-shape`.
 
 For asynchronous usage, configuration options, and advanced features, please refer to the [documentation](https://rationai.github.io/rationai-sdk-python/).
 

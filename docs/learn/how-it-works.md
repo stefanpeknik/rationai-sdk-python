@@ -42,8 +42,15 @@ version; `rationai.formats.read(path, media_type)` opens it and refuses a
 version it doesn't know.
 
 model-service does not run single tiles. To get one model output for one tile,
-send the LZ4-compressed uint8 RGB tile bytes straight to the model's Ray Serve
-ingress (`POST /<model-id>/`); the SDK has no helper for that.
+send it straight to the model's Ray Serve ingress (`POST /<model-id>/`); the
+SDK has no helper for that. The request body is one LZ4 frame of the input's
+bytes in the dtype and shape the model declares under `input`, C order (an
+image is channels first, `(3, height, width)`), with that shape in the
+`x-input-shape` header, e.g. `3,512,512`. The reply is one LZ4 frame of the
+float32 output with its shape in `x-output-shape`, e.g. `1,1,1`; an
+embedding is always `(summaries, dim)`. A missing or malformed
+`x-input-shape` is a 400, and a shape or body the model does not take is a
+422.
 
 ## Quality control (QC)
 
