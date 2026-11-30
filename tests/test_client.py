@@ -3,6 +3,8 @@ from __future__ import annotations
 import unittest
 
 import httpx
+import lz4.frame
+import numpy as np
 
 import rationai
 from rationai.types import ExecutionStatus, SharedArtifact
@@ -69,6 +71,35 @@ class ClientTests(unittest.TestCase):
         with rationai.Client() as client:
             self.assertEqual(client.base_url, default)
         self.assertEqual(rationai.AsyncClient().base_url, default)
+
+    def test_the_default_serve_url_is_the_same_releases_ray_serve_service(
+        self,
+    ) -> None:
+        default = (
+            "http://rayservice-model-serve-svc.rationai-jobs-ns.svc.cluster.local:8000"
+        )
+        with rationai.Client() as client:
+            self.assertEqual(client.serve_base_url, default)
+        self.assertEqual(rationai.AsyncClient().serve_base_url, default)
+
+    def test_raw_inference_keeps_the_serve_url_prefix(self) -> None:
+        paths: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            paths.append(request.url.path)
+            return httpx.Response(
+                200,
+                content=lz4.frame.compress(np.zeros(1, np.float32).tobytes()),
+                headers={"x-output-shape": "1"},
+            )
+
+        with rationai.Client(
+            serve_base_url="https://example.invalid/serve",
+            transport=httpx.MockTransport(handler),
+        ) as client:
+            client.models.infer("virchow2", np.zeros((3, 2, 2), np.uint8))
+
+        self.assertEqual(paths, ["/serve/virchow2/"])
 
 
 class AsyncClientTests(unittest.IsolatedAsyncioTestCase):

@@ -3,6 +3,8 @@ from __future__ import annotations
 import unittest
 
 import httpx
+import lz4.frame
+import numpy as np
 
 import rationai
 from rationai.types import ModelInfo
@@ -61,6 +63,109 @@ class ModelCatalogTests(unittest.TestCase):
         for field in ("declaration", "digest"):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 ModelInfo.from_dict(PROSTATE_CLASSIFIER | {field: None})
+
+
+# What a classifier's raw route declares and answers: a CHW uint8 tile in,
+# one (1, 1, 1) float32 score out.
+TILE_SHAPE = (3, 4, 4)
+SCORE = np.array([[[0.25]]], dtype=np.float32)
+
+
+def ray_serve(sent: list[httpx.Request]) -> httpx.MockTransport:
+    """A Ray Serve origin serving prostate-classifier-1 on its raw route."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        if request.url.path != "/prostate-classifier-1/":
+            return httpx.Response(404, text="Path not found")
+        try:
+            header = request.headers["x-input-shape"]
+            shape = tuple(int(size) for size in header.split(","))
+        except (KeyError, ValueError):
+            return httpx.Response(
+                400, json={"detail": "x-input-shape must be comma-separated integers"}
+            )
+        if shape != TILE_SHAPE:
+            return httpx.Response(
+                422,
+                json={
+                    "detail": "x-input-shape must equal the model's declared input shape"
+                },
+            )
+        return httpx.Response(
+            200,
+            content=lz4.frame.compress(SCORE.tobytes()),
+            headers={
+                "content-type": "application/octet-stream",
+                "x-output-shape": "1,1,1",
+            },
+        )
+
+    return httpx.MockTransport(handler)
+
+
+def tile() -> np.ndarray:
+    return np.arange(np.prod(TILE_SHAPE), dtype=np.uint8).reshape(TILE_SHAPE)
+
+
+class RawInferenceTests(unittest.TestCase):
+    def test_infer_sends_the_array_as_it_is_and_reads_the_float32_reply(
+        self,
+    ) -> None:
+        sent: list[httpx.Request] = []
+        with rationai.Client(
+            serve_base_url="http://ray-serve:8000", transport=ray_serve(sent)
+        ) as client:
+            score = client.models.infer("prostate-classifier-1", tile())
+
+        (request,) = sent
+        self.assertEqual(
+            str(request.url), "http://ray-serve:8000/prostate-classifier-1/"
+        )
+        self.assertEqual(request.headers["x-input-shape"], "3,4,4")
+        self.assertEqual(lz4.frame.decompress(request.content), tile().tobytes())
+        self.assertEqual(score.dtype, np.float32)
+        np.testing.assert_array_equal(score, SCORE)
+
+    def test_a_refused_input_or_unknown_model_raises_the_sdk_error(self) -> None:
+        with rationai.Client(
+            serve_base_url="http://ray-serve:8000", transport=ray_serve([])
+        ) as client:
+            with self.assertRaises(rationai.InvalidRequestError) as wrong_shape:
+                client.models.infer("prostate-classifier-1", np.moveaxis(tile(), 0, -1))
+            with self.assertRaises(rationai.InvalidRequestError) as malformed:
+                client.models.infer("prostate-classifier-1", np.zeros((), np.uint8))
+            with self.assertRaises(rationai.UnknownModelError):
+                client.models.infer("missing", tile())
+
+        self.assertEqual(wrong_shape.exception.status_code, 422)
+        self.assertIn("declared input shape", str(wrong_shape.exception))
+        self.assertEqual(malformed.exception.status_code, 400)
+
+    def test_a_reply_without_its_shape_is_refused(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, content=lz4.frame.compress(SCORE.tobytes()))
+
+        with (
+            rationai.Client(transport=httpx.MockTransport(handler)) as client,
+            self.assertRaises(ValueError),
+        ):
+            client.models.infer("prostate-classifier-1", tile())
+
+
+class AsyncRawInferenceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_async_infer_matches_the_sync_one(self) -> None:
+        sent: list[httpx.Request] = []
+        async with rationai.AsyncClient(
+            serve_base_url="http://ray-serve:8000", transport=ray_serve(sent)
+        ) as client:
+            score = await client.models.infer("prostate-classifier-1", tile())
+            with self.assertRaises(rationai.InvalidRequestError):
+                await client.models.infer("prostate-classifier-1", tile()[:1])
+
+        self.assertEqual(sent[0].headers["x-input-shape"], "3,4,4")
+        self.assertEqual(lz4.frame.decompress(sent[0].content), tile().tobytes())
+        np.testing.assert_array_equal(score, SCORE)
 
 
 if __name__ == "__main__":
