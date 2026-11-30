@@ -1,16 +1,16 @@
-"""`embedding_table` v2: one feature row per tile of a slide level.
+"""`embedding_table` v3: one feature row per tile of a slide level.
 
-Media type `application/vnd.rationai.embedding-table+hdf5; version=2`. An
-HDF5 file (`.h5`) whose `schema_version` attribute is 2:
+Media type `application/vnd.rationai.embedding-table+hdf5; version=3`. An
+HDF5 file (`.h5`) whose `schema_version` attribute is 3:
 
 - `coordinates`: int64 (tiles, 2), each tile's top-left corner (x, y) in
   pixels of the slide level the tiles were read at;
-- `features`: float32, row i belonging to coordinate i. With one summary a
-  row is the model's vector, (tiles, dim); with several it holds one vector
-  per summary, in `summary_names` order, (tiles, summaries, dim). A table
-  with no tile (every tile was background) is (0, 0) or (0, summaries, 0);
+- `features`: float32 (tiles, summaries, dim), row i belonging to coordinate
+  i and holding one vector per summary, in `summary_names` order, even when
+  there is one summary. A table with no tile (every tile was background) is
+  (0, summaries, 0);
 - file attributes, the header:
-  - `schema_version`: 2;
+  - `schema_version`: 3;
   - `model_id`: the model that computed the features;
   - `summary_names`: the names of its summaries, e.g. `global`,
     `local_mean` (strings);
@@ -28,8 +28,8 @@ HDF5 file (`.h5`) whose `schema_version` attribute is 2:
   - `tile_count`: rows in the table.
 
 Rows follow the grid in row-major order (y, then x), and tiles the tissue
-filter or the region of interest dropped get no row. model-service's
-`embedding_table` sink writes it. Reading needs `h5py`: install the SDK with
+filter or the region of interest dropped get no row. model-service's `stack`
+gather writes it. Reading needs `h5py`: install the SDK with
 the `hdf5` extra.
 """
 
@@ -49,7 +49,7 @@ if TYPE_CHECKING:
 
 
 NAME = "embedding_table"
-VERSION = 2
+VERSION = 3
 EXTENSION = "h5"
 """The file name suffix, without the dot."""
 MEDIA_TYPE = media_type("embedding-table", "hdf5", VERSION)
@@ -97,7 +97,7 @@ class EmbeddingTable:
     Attributes:
         header: Where the tiles come from and what computed them.
         coordinates: int64 (tiles, 2), each tile's top-left (x, y).
-        features: float32 (tiles, dim), or (tiles, summaries, dim).
+        features: float32 (tiles, summaries, dim).
     """
 
     header: Header
@@ -117,7 +117,7 @@ def read(path: Path | str, media_type: str = MEDIA_TYPE) -> EmbeddingTable:
 
     Raises:
         UnsupportedFormat: For a media type or version this reader doesn't
-            know, or a file whose `schema_version` is not 2.
+            know, or a file whose `schema_version` is not 3.
     """
     import h5py
 

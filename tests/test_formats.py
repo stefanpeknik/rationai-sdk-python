@@ -12,7 +12,7 @@ from rationai.formats import UnsupportedFormat, embedding_table, score_grid
 
 
 SCORE_GRID = "application/vnd.rationai.score-grid+npz; version=1"
-EMBEDDING_TABLE = "application/vnd.rationai.embedding-table+hdf5; version=2"
+EMBEDDING_TABLE = "application/vnd.rationai.embedding-table+hdf5; version=3"
 
 
 def write_score_grid(path: Path) -> None:
@@ -72,7 +72,7 @@ class ScoreGridTests(unittest.TestCase):
 
 
 HEADER = {
-    "schema_version": 2,
+    "schema_version": 3,
     "model_id": "virchow2",
     "coordinate_space": "slide_level",
     "slide_level": 1,
@@ -90,7 +90,7 @@ HEADER = {
 def write_embedding_table(
     path: Path, summary_names: list[bytes], features: np.ndarray, **changes: object
 ) -> None:
-    # The layout model-service's embedding_table sink writes (version 2), with
+    # The layout model-service's embedding_table gather writes (version 3), with
     # strings stored as bytes the way h5py hands back numpy string arrays.
     coordinates = np.array([[0, 0], [224, 0]], dtype=np.int64)
     with h5py.File(path, "w") as file:
@@ -107,9 +107,9 @@ class EmbeddingTableTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.directory = Path(directory.name)
 
-    def test_a_version_2_table_reads_with_its_header(self) -> None:
+    def test_a_version_3_table_reads_with_its_header(self) -> None:
         path = self.directory / "embeddings.h5"
-        features = np.arange(6).reshape(2, 3) / 10
+        features = np.arange(6).reshape(2, 1, 3) / 10
         write_embedding_table(path, [b"global"], features)
 
         table = embedding_table.read(path, EMBEDDING_TABLE)
@@ -146,9 +146,9 @@ class EmbeddingTableTests(unittest.TestCase):
 
     def test_unknown_versions_and_types_are_refused(self) -> None:
         path = self.directory / "embeddings.h5"
-        write_embedding_table(path, [b"global"], np.ones((2, 3)))
+        write_embedding_table(path, [b"global"], np.ones((2, 1, 3)))
         for media_type in (
-            "application/vnd.rationai.embedding-table+hdf5; version=3",
+            "application/vnd.rationai.embedding-table+hdf5; version=2",
             "application/x-hdf5",
         ):
             with (
@@ -157,10 +157,10 @@ class EmbeddingTableTests(unittest.TestCase):
             ):
                 embedding_table.read(path, media_type)
 
-        newer = self.directory / "newer.h5"
-        write_embedding_table(newer, [b"global"], np.ones((2, 3)), schema_version=3)
+        older = self.directory / "older.h5"
+        write_embedding_table(older, [b"global"], np.ones((2, 1, 3)), schema_version=2)
         with self.assertRaises(UnsupportedFormat):
-            embedding_table.read(newer, EMBEDDING_TABLE)
+            embedding_table.read(older, EMBEDDING_TABLE)
 
 
 class ReadByMediaTypeTests(unittest.TestCase):
@@ -170,7 +170,7 @@ class ReadByMediaTypeTests(unittest.TestCase):
         grid_path = Path(directory.name) / "heatmap.npz"
         table_path = Path(directory.name) / "embeddings.h5"
         write_score_grid(grid_path)
-        write_embedding_table(table_path, [b"global"], np.ones((2, 3)))
+        write_embedding_table(table_path, [b"global"], np.ones((2, 1, 3)))
 
         grid = formats.read(grid_path, SCORE_GRID)
         table = formats.read(table_path, EMBEDDING_TABLE)
