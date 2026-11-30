@@ -94,10 +94,12 @@ def ray_serve(sent: list[httpx.Request]) -> httpx.MockTransport:
         sent.append(request)
         if request.url.path != "/prostate-classifier-1/":
             return httpx.Response(404, text="Path not found")
+        header = request.headers.get("x-input-shape")
+        if header is None:
+            return httpx.Response(400, json={"detail": "x-input-shape is required"})
         try:
-            header = request.headers["x-input-shape"]
             shape = tuple(int(size) for size in header.split(","))
-        except (KeyError, ValueError):
+        except ValueError:
             return httpx.Response(
                 400, json={"detail": "x-input-shape must be comma-separated integers"}
             )
@@ -107,6 +109,11 @@ def ray_serve(sent: list[httpx.Request]) -> httpx.MockTransport:
                 json={
                     "detail": "x-input-shape must equal the model's declared input shape"
                 },
+            )
+        if len(lz4.frame.decompress(request.content)) != np.prod(TILE_SHAPE):
+            return httpx.Response(
+                422,
+                json={"detail": "the body must be one LZ4 frame of the declared input"},
             )
         return httpx.Response(
             200,
@@ -153,6 +160,8 @@ class RawInferenceTests(unittest.TestCase):
         ) as client:
             with self.assertRaises(rationai.InvalidRequestError) as wrong_shape:
                 client.models.infer("prostate-classifier-1", np.moveaxis(tile(), 0, -1))
+            with self.assertRaises(rationai.InvalidRequestError) as wrong_size:
+                client.models.infer("prostate-classifier-1", tile().astype(np.int16))
             with self.assertRaises(rationai.InvalidRequestError) as malformed:
                 client.models.infer("prostate-classifier-1", np.zeros((), np.uint8))
             with self.assertRaises(rationai.UnknownModelError):
@@ -160,6 +169,8 @@ class RawInferenceTests(unittest.TestCase):
 
         self.assertEqual(wrong_shape.exception.status_code, 422)
         self.assertIn("declared input shape", str(wrong_shape.exception))
+        self.assertEqual(wrong_size.exception.status_code, 422)
+        self.assertIn("LZ4 frame", str(wrong_size.exception))
         self.assertEqual(malformed.exception.status_code, 400)
 
     def test_a_reply_without_its_shape_is_refused(self) -> None:
