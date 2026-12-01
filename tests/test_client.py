@@ -10,6 +10,7 @@ import rationai
 from rationai.types import ExecutionStatus, SharedArtifact
 from tests.test_models import PROSTATE_CLASSIFIER
 from tests.test_pipelines import (
+    KEY,
     PROSTATE_HEATMAP,
     RESULT,
     execution_body,
@@ -95,7 +96,7 @@ class AsyncClientTests(unittest.IsolatedAsyncioTestCase):
             (pipeline,) = await client.pipelines.list()
             result = await client.pipelines.run("prostate-heatmap", heatmap_request())
             scheduled = await client.pipelines.schedule(
-                "prostate-heatmap", heatmap_request(), idempotency_key="async-request"
+                "prostate-heatmap", heatmap_request(), idempotency_key=KEY
             )
             await client.executions.get(scheduled.execution.id)
             cancelled = await client.executions.cancel(scheduled.execution.id)
@@ -103,7 +104,7 @@ class AsyncClientTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(requests, PREFIXED_CALLS)
         self.assertEqual(pipeline.id, "prostate-heatmap")
         self.assertIsInstance(result.outputs["heatmap"], SharedArtifact)
-        self.assertEqual(scheduled.idempotency_key, "async-request")
+        self.assertEqual(scheduled.idempotency_key, KEY)
         self.assertEqual(scheduled.execution.pipeline_id, "prostate-heatmap")
         self.assertEqual(cancelled.status, ExecutionStatus.CANCELLED)
 

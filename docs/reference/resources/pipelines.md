@@ -13,7 +13,7 @@ defaults, and its models.
 through `client.executions`.
 
 Both use the client's `base_url`. Scheduling sends an `Idempotency-Key`
-header, generates the key when none is given, and retries with the same key
+header, which must be a UUID, generates a random one when none is given, and retries with the same key
 when scheduling is briefly unavailable or the server can't be reached. Pass
 your own key when a submission must be recovered after the client restarts.
 
@@ -26,6 +26,8 @@ resolves on its side, not on your machine. The region of interest is a
 GeoJSON feature collection.
 
 ```python
+from uuid import uuid4
+
 from rationai import Client, formats
 from rationai.types import PipelineRequest
 
@@ -40,8 +42,9 @@ with Client(base_url="http://localhost:8080") as client:
     # Wait on the open request:
     heatmap = client.pipelines.run("prostate-heatmap", request).outputs["heatmap"]
     # Or schedule it and poll:
+    key = uuid4()  # keep it to recover this submission
     scheduled = client.pipelines.schedule(
-        "prostate-heatmap", request, idempotency_key="heatmap-001"
+        "prostate-heatmap", request, idempotency_key=key
     )
     execution = client.executions.wait(scheduled.execution.id)
 

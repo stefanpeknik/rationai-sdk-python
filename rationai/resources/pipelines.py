@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 from urllib.parse import quote
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
 from httpx import USE_CLIENT_DEFAULT
@@ -92,7 +92,7 @@ class Pipelines(APIResource):
         request: PipelineRequest,
         *,
         run_timeout_seconds: int | None = None,
-        idempotency_key: str | None = None,
+        idempotency_key: str | UUID | None = None,
         timeout: TimeoutTypes | UseClientDefault = USE_CLIENT_DEFAULT,
     ) -> ScheduledExecution:
         """Schedule a durable run, retrying transient failures with the same key.
@@ -102,8 +102,9 @@ class Pipelines(APIResource):
             request: Inputs, parameters and output path.
             run_timeout_seconds: Server-side execution deadline; None for the
                 server's default.
-            idempotency_key: Recovery key; generated if omitted. Reuse the same
-                key after a client restart to recover an ambiguous submission.
+            idempotency_key: Recovery key, a UUID; a random one if omitted.
+                Model-service refuses any other key. Reuse the same key after a
+                client restart to recover an ambiguous submission.
             timeout: HTTP timeout for each submission attempt.
 
         Returns:
@@ -116,7 +117,7 @@ class Pipelines(APIResource):
                 through every retry.
             httpx.TransportError: If the last attempt could not reach the server.
         """
-        key = idempotency_key or str(uuid4())
+        key = str(idempotency_key or uuid4())
         response = self._submit(
             _path(pipeline_id, "schedule"),
             {**request.to_dict(), "requested_timeout_seconds": run_timeout_seconds},
@@ -195,7 +196,7 @@ class AsyncPipelines(AsyncAPIResource):
         request: PipelineRequest,
         *,
         run_timeout_seconds: int | None = None,
-        idempotency_key: str | None = None,
+        idempotency_key: str | UUID | None = None,
         timeout: TimeoutTypes | UseClientDefault = USE_CLIENT_DEFAULT,
     ) -> ScheduledExecution:
         """Schedule a durable run, retrying transient failures with the same key.
@@ -205,8 +206,9 @@ class AsyncPipelines(AsyncAPIResource):
             request: Inputs, parameters and output path.
             run_timeout_seconds: Server-side execution deadline; None for the
                 server's default.
-            idempotency_key: Recovery key; generated if omitted. Reuse the same
-                key after a client restart to recover an ambiguous submission.
+            idempotency_key: Recovery key, a UUID; a random one if omitted.
+                Model-service refuses any other key. Reuse the same key after a
+                client restart to recover an ambiguous submission.
             timeout: HTTP timeout for each submission attempt.
 
         Returns:
@@ -219,7 +221,7 @@ class AsyncPipelines(AsyncAPIResource):
                 through every retry.
             httpx.TransportError: If the last attempt could not reach the server.
         """
-        key = idempotency_key or str(uuid4())
+        key = str(idempotency_key or uuid4())
         response = await self._submit(
             _path(pipeline_id, "schedule"),
             {**request.to_dict(), "requested_timeout_seconds": run_timeout_seconds},

@@ -52,7 +52,7 @@ class PipelineIntegrationTests(unittest.TestCase):
                 pipeline_id,
                 request,
                 run_timeout_seconds=timeout_seconds,
-                idempotency_key=f"sdk-integration-{uuid4()}",
+                idempotency_key=uuid4(),
             )
             execution = client.executions.wait(
                 scheduled.execution.id, wait_timeout=timeout_seconds

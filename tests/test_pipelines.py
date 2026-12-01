@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import unittest
 from datetime import datetime
+from uuid import UUID
 
 import httpx
 
@@ -17,6 +18,7 @@ from rationai.types import (
 )
 
 
+KEY = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
 SCORE_GRID = "application/vnd.rationai.score-grid+npz; version=1"
 
 # What POST /v1/pipelines/prostate-heatmap/run answers: its one output and
@@ -263,7 +265,7 @@ class PipelineScheduleTests(unittest.TestCase):
                 "prostate-heatmap",
                 heatmap_request(),
                 run_timeout_seconds=600,
-                idempotency_key="heatmap-001",
+                idempotency_key=UUID(KEY),
             )
 
         (sent,) = captured
@@ -271,13 +273,13 @@ class PipelineScheduleTests(unittest.TestCase):
             (sent.method, sent.url.path),
             ("POST", "/v1/pipelines/prostate-heatmap/schedule"),
         )
-        self.assertEqual(sent.headers["idempotency-key"], "heatmap-001")
+        self.assertEqual(sent.headers["idempotency-key"], KEY)
         body = json.loads(sent.content)
         self.assertEqual(body["requested_timeout_seconds"], 600)
         self.assertEqual(body["parameters"], {"stride_fraction": 1.0})
         self.assertNotIn("deadline_at", body)
         self.assertTrue(scheduled.created)
-        self.assertEqual(scheduled.idempotency_key, "heatmap-001")
+        self.assertEqual(scheduled.idempotency_key, KEY)
         execution = scheduled.execution
         self.assertEqual(execution.pipeline_id, "prostate-heatmap")
         self.assertEqual(execution.models, ["prostate-classifier-1"])
