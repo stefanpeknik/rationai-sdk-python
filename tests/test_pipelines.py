@@ -24,7 +24,6 @@ SCORE_GRID = "application/vnd.rationai.score-grid+npz; version=1"
 RESULT = {
     "outputs": {
         "heatmap": {
-            "kind": "shared_artifact",
             "path": "/shared/outputs/heatmap.npz",
             "media_type": SCORE_GRID,
         },
@@ -87,7 +86,6 @@ PROSTATE_HEATMAP = {
     },
     "outputs": {
         "heatmap": {
-            "kind": "shared_artifact",
             "format": "score_grid",
             "media_type": "application/vnd.rationai.score-grid+npz; version=1",
         }
