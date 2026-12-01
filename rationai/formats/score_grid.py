@@ -25,8 +25,6 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from rationai.formats.media_type import media_type, require
-
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -34,12 +32,7 @@ if TYPE_CHECKING:
     from numpy.typing import NDArray
 
 
-NAME = "score_grid"
-VERSION = 1
-EXTENSION = "npz"
-"""The file name suffix, without the dot."""
-MEDIA_TYPE = media_type("score-grid", EXTENSION, VERSION)
-KNOWN = (MEDIA_TYPE,)
+MEDIA_TYPE = "application/vnd.rationai.score-grid+npz; version=1"
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,20 +56,15 @@ class ScoreGrid:
     mpp: tuple[float, float]
 
 
-def read(path: Path | str, media_type: str = MEDIA_TYPE) -> ScoreGrid:
+def read(path: Path | str) -> ScoreGrid:
     """Read a score grid.
 
     Args:
         path: `.npz` file to read; pickled arrays are refused.
-        media_type: The media type the output was stored with.
 
     Returns:
         The score grid.
-
-    Raises:
-        UnsupportedFormat: For a media type or version this reader doesn't know.
     """
-    require(media_type, KNOWN)
     with np.load(path, allow_pickle=False) as stored:
         width, height = (int(value) for value in stored["level_size"])
         mpp_x, mpp_y = (float(value) for value in stored["mpp"])

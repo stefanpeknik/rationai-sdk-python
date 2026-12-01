@@ -7,8 +7,8 @@ from pathlib import Path
 import h5py
 import numpy as np
 
-from rationai import formats
-from rationai.formats import UnsupportedFormat, embedding_table, score_grid
+from rationai import UnsupportedFormatError, formats
+from rationai.formats import embedding_table, score_grid
 
 
 SCORE_GRID = "application/vnd.rationai.score-grid+npz; version=1"
@@ -36,7 +36,7 @@ class ScoreGridTests(unittest.TestCase):
         write_score_grid(self.path)
 
     def test_a_version_1_grid_reads_with_its_placement(self) -> None:
-        grid = score_grid.read(self.path, SCORE_GRID)
+        grid = score_grid.read(self.path)
 
         np.testing.assert_array_equal(
             grid.values, np.array([[[0.25, 1.0], [0.0, 0.5]]], dtype=np.float32)
@@ -49,26 +49,6 @@ class ScoreGridTests(unittest.TestCase):
         self.assertEqual(grid.level_size, (1000, 800))
         self.assertEqual(grid.cell_size, 256.0)
         self.assertEqual(grid.mpp, (0.48, 0.5))
-
-    def test_unknown_versions_and_types_are_refused(self) -> None:
-        for media_type in (
-            "application/vnd.rationai.score-grid+npz; version=2",
-            "application/vnd.rationai.embedding-table+hdf5; version=2",
-            "application/x-npz",
-            "image/tiff",
-        ):
-            with (
-                self.subTest(media_type=media_type),
-                self.assertRaises(UnsupportedFormat),
-            ):
-                score_grid.read(self.path, media_type)
-
-    def test_spacing_around_the_version_parameter_does_not_matter(self) -> None:
-        grid = score_grid.read(
-            self.path, "application/vnd.rationai.score-grid+npz;version=1"
-        )
-
-        self.assertEqual(grid.level_size, (1000, 800))
 
 
 HEADER = {
@@ -112,7 +92,7 @@ class EmbeddingTableTests(unittest.TestCase):
         features = np.arange(6).reshape(2, 1, 3) / 10
         write_embedding_table(path, [b"global"], features)
 
-        table = embedding_table.read(path, EMBEDDING_TABLE)
+        table = embedding_table.read(path)
 
         np.testing.assert_array_equal(table.coordinates, [[0, 0], [224, 0]])
         np.testing.assert_array_equal(table.features, features.astype(np.float32))
@@ -139,28 +119,17 @@ class EmbeddingTableTests(unittest.TestCase):
         features = np.ones((2, 2, 3))
         write_embedding_table(path, [b"global", b"local_mean"], features)
 
-        table = embedding_table.read(path, EMBEDDING_TABLE)
+        table = embedding_table.read(path)
 
         self.assertEqual(table.header.summary_names, ("global", "local_mean"))
         self.assertEqual(table.features.shape, (2, 2, 3))
 
-    def test_unknown_versions_and_types_are_refused(self) -> None:
-        path = self.directory / "embeddings.h5"
-        write_embedding_table(path, [b"global"], np.ones((2, 1, 3)))
-        for media_type in (
-            "application/vnd.rationai.embedding-table+hdf5; version=2",
-            "application/x-hdf5",
-        ):
-            with (
-                self.subTest(media_type=media_type),
-                self.assertRaises(UnsupportedFormat),
-            ):
-                embedding_table.read(path, media_type)
+    def test_another_schema_version_is_refused(self) -> None:
+        path = self.directory / "older.h5"
+        write_embedding_table(path, [b"global"], np.ones((2, 1, 3)), schema_version=2)
 
-        older = self.directory / "older.h5"
-        write_embedding_table(older, [b"global"], np.ones((2, 1, 3)), schema_version=2)
-        with self.assertRaises(UnsupportedFormat):
-            embedding_table.read(older, EMBEDDING_TABLE)
+        with self.assertRaises(UnsupportedFormatError):
+            embedding_table.read(path)
 
 
 class ReadByMediaTypeTests(unittest.TestCase):
@@ -177,13 +146,17 @@ class ReadByMediaTypeTests(unittest.TestCase):
 
         self.assertIsInstance(grid, score_grid.ScoreGrid)
         self.assertIsInstance(table, embedding_table.EmbeddingTable)
+        self.assertIsInstance(
+            formats.read(grid_path, SCORE_GRID.replace("; ", ";")), score_grid.ScoreGrid
+        )
         for media_type in (
-            "application/vnd.rationai.score-grid+npz; version=9",
+            "application/vnd.rationai.score-grid+npz; version=2",
+            "application/vnd.rationai.embedding-table+hdf5; version=2",
             "image/tiff",
         ):
             with (
                 self.subTest(media_type=media_type),
-                self.assertRaises(UnsupportedFormat),
+                self.assertRaises(UnsupportedFormatError),
             ):
                 formats.read(grid_path, media_type)
 

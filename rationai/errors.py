@@ -135,3 +135,7 @@ def raise_for_api_error(response: httpx.Response) -> None:
     if error is not None:
         raise error
     response.raise_for_status()
+
+
+class UnsupportedFormatError(ValueError):
+    """A stored output whose media type or version no reader knows."""

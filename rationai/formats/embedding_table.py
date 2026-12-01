@@ -38,7 +38,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from rationai.formats.media_type import UnsupportedFormat, media_type, require
+from rationai.errors import UnsupportedFormatError
 
 
 if TYPE_CHECKING:
@@ -48,12 +48,8 @@ if TYPE_CHECKING:
     from numpy.typing import NDArray
 
 
-NAME = "embedding_table"
 VERSION = 3
-EXTENSION = "h5"
-"""The file name suffix, without the dot."""
-MEDIA_TYPE = media_type("embedding-table", "hdf5", VERSION)
-KNOWN = (MEDIA_TYPE,)
+MEDIA_TYPE = f"application/vnd.rationai.embedding-table+hdf5; version={VERSION}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,27 +101,24 @@ class EmbeddingTable:
     features: NDArray[np.float32]
 
 
-def read(path: Path | str, media_type: str = MEDIA_TYPE) -> EmbeddingTable:
+def read(path: Path | str) -> EmbeddingTable:
     """Read an embedding table.
 
     Args:
         path: `.h5` file to read.
-        media_type: The media type the output was stored with.
 
     Returns:
         The table.
 
     Raises:
-        UnsupportedFormat: For a media type or version this reader doesn't
-            know, or a file whose `schema_version` is not 3.
+        UnsupportedFormatError: For a file whose `schema_version` is not 3.
     """
     import h5py
 
-    require(media_type, KNOWN)
     with h5py.File(path, "r") as file:
         attrs = file.attrs
         if attrs.get("schema_version") != VERSION:
-            raise UnsupportedFormat(
+            raise UnsupportedFormatError(
                 f"{path} has schema_version {attrs.get('schema_version')}; "
                 f"this reader knows {VERSION}"
             )

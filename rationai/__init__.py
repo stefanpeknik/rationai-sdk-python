@@ -11,6 +11,7 @@ from rationai.errors import (
     UnknownExecutionError,
     UnknownModelError,
     UnknownPipelineError,
+    UnsupportedFormatError,
 )
 
 
@@ -28,4 +29,5 @@ __all__ = [
     "UnknownExecutionError",
     "UnknownModelError",
     "UnknownPipelineError",
+    "UnsupportedFormatError",
 ]
