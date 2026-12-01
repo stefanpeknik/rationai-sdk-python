@@ -17,12 +17,7 @@ from httpx._client import UseClientDefault
 from httpx._types import TimeoutTypes
 
 from rationai._resource import APIResource, AsyncAPIResource, _wrap
-from rationai.errors import (
-    APIErrorCode,
-    InvalidRequestError,
-    UnknownModelError,
-    raise_for_api_error,
-)
+from rationai.errors import raise_for_api_error
 from rationai.types.models import ModelInfo
 
 
@@ -114,8 +109,8 @@ class Models(APIResource):
         Raises:
             InvalidRequestError: If the model does not take the array's shape
                 or byte count.
-            UnknownModelError: If no model with that ID is served.
-            httpx.HTTPStatusError: For a 500 or 503, e.g. a replica that is
+            httpx.HTTPStatusError: For any other error: a 404 for a model
+                Ray Serve doesn't serve, a 500 or 503 for a replica that is
                 down or an output that breaks the model's declaration.
         """
         content, headers = _raw_request(array)
@@ -205,8 +200,8 @@ class AsyncModels(AsyncAPIResource):
         Raises:
             InvalidRequestError: If the model does not take the array's shape
                 or byte count.
-            UnknownModelError: If no model with that ID is served.
-            httpx.HTTPStatusError: For a 500 or 503, e.g. a replica that is
+            httpx.HTTPStatusError: For any other error: a 404 for a model
+                Ray Serve doesn't serve, a 500 or 503 for a replica that is
                 down or an output that breaks the model's declaration.
         """
         content, headers = _raw_request(array)
@@ -230,48 +225,7 @@ def _raw_request(array: NDArray[np.generic]) -> tuple[bytes, dict[str, str]]:
 
 
 def _raw_output(response: httpx.Response) -> NDArray[np.float32]:
-    _raise_for_raw_error(response)
-    header = response.headers.get(OUTPUT_SHAPE)
-    if header is None:
-        raise ValueError(f"the reply has no {OUTPUT_SHAPE}")
-    shape = tuple(int(size) for size in header.split(","))
+    raise_for_api_error(response)
+    shape = tuple(int(size) for size in response.headers[OUTPUT_SHAPE].split(","))
     data = lz4.frame.decompress(response.content, return_bytearray=True)
     return np.frombuffer(data, dtype=np.float32).reshape(shape)
-
-
-def _raise_for_raw_error(response: httpx.Response) -> None:
-    """Raise the SDK's error for a refused raw request.
-
-    The raw route answers FastAPI's `{"detail": "<message>"}`, not
-    model-service's structured errors, and Ray Serve answers an unknown
-    route with a plain-text 404.
-
-    Raises:
-        InvalidRequestError: For a 400 (malformed `x-input-shape`) or a 422
-            (a shape or body the model does not take).
-        UnknownModelError: For a 404.
-        httpx.HTTPStatusError: For any other error status.
-    """
-    error_type: type[InvalidRequestError | UnknownModelError]
-    if response.status_code in (400, 422):
-        error_type, code = InvalidRequestError, APIErrorCode.INVALID_REQUEST
-    elif response.status_code == 404:
-        error_type, code = UnknownModelError, APIErrorCode.UNKNOWN_MODEL
-    else:
-        response.raise_for_status()
-        return
-    raise error_type(
-        _detail(response),
-        code=code,
-        status_code=response.status_code,
-        retryable=False,
-        request_id=response.headers.get("x-request-id"),
-    )
-
-
-def _detail(response: httpx.Response) -> str:
-    try:
-        detail = response.json().get("detail")
-    except (ValueError, AttributeError):
-        detail = None
-    return detail if isinstance(detail, str) and detail else response.text

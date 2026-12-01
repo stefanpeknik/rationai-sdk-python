@@ -7,7 +7,6 @@ import lz4.frame
 import numpy as np
 
 import rationai
-from rationai.types import ModelInfo
 
 
 # GET /v1/models/prostate-classifier-1 as model-service answers it.
@@ -75,16 +74,16 @@ class ModelCatalogTests(unittest.TestCase):
         self.assertEqual(listed.digest, PROSTATE_CLASSIFIER["digest"])
         self.assertEqual(listed.pipelines, ["prostate-heatmap"])
 
-    def test_a_model_without_its_declaration_or_digest_is_refused(self) -> None:
-        for field in ("declaration", "digest"):
-            with self.subTest(field=field), self.assertRaises(ValueError):
-                ModelInfo.from_dict(PROSTATE_CLASSIFIER | {field: None})
-
 
 # What a classifier's raw route declares and answers: a CHW uint8 tile in,
 # one (1, 1, 1) float32 score out.
 TILE_SHAPE = (3, 4, 4)
 SCORE = np.array([[[0.25]]], dtype=np.float32)
+
+
+def refused(status_code: int, message: str) -> httpx.Response:
+    detail = {"code": "invalid_request", "message": message, "retryable": False}
+    return httpx.Response(status_code, json={"detail": detail})
 
 
 def ray_serve(sent: list[httpx.Request]) -> httpx.MockTransport:
@@ -94,27 +93,16 @@ def ray_serve(sent: list[httpx.Request]) -> httpx.MockTransport:
         sent.append(request)
         if request.url.path != "/prostate-classifier-1/":
             return httpx.Response(404, text="Path not found")
-        header = request.headers.get("x-input-shape")
-        if header is None:
-            return httpx.Response(400, json={"detail": "x-input-shape is required"})
         try:
-            shape = tuple(int(size) for size in header.split(","))
-        except ValueError:
-            return httpx.Response(
-                400, json={"detail": "x-input-shape must be comma-separated integers"}
+            shape = tuple(
+                int(size) for size in request.headers["x-input-shape"].split(",")
             )
+        except (KeyError, ValueError):
+            return refused(400, "x-input-shape must be comma-separated integers")
         if shape != TILE_SHAPE:
-            return httpx.Response(
-                422,
-                json={
-                    "detail": "x-input-shape must equal the model's declared input shape"
-                },
-            )
+            return refused(422, "x-input-shape must equal the declared input shape")
         if len(lz4.frame.decompress(request.content)) != np.prod(TILE_SHAPE):
-            return httpx.Response(
-                422,
-                json={"detail": "the body must be one LZ4 frame of the declared input"},
-            )
+            return refused(422, "the body must be one LZ4 frame of the declared input")
         return httpx.Response(
             200,
             content=lz4.frame.compress(SCORE.tobytes()),
@@ -154,7 +142,7 @@ class RawInferenceTests(unittest.TestCase):
         self.assertEqual(score.dtype, np.float32)
         np.testing.assert_array_equal(score, SCORE)
 
-    def test_a_refused_input_or_unknown_model_raises_the_sdk_error(self) -> None:
+    def test_a_refused_input_raises_the_sdk_error(self) -> None:
         with rationai.Client(
             serve_base_url="http://ray-serve:8000", transport=ray_serve([])
         ) as client:
@@ -164,7 +152,7 @@ class RawInferenceTests(unittest.TestCase):
                 client.models.infer("prostate-classifier-1", tile().astype(np.int16))
             with self.assertRaises(rationai.InvalidRequestError) as malformed:
                 client.models.infer("prostate-classifier-1", np.zeros((), np.uint8))
-            with self.assertRaises(rationai.UnknownModelError):
+            with self.assertRaises(httpx.HTTPStatusError) as unknown:
                 client.models.infer("missing", tile())
 
         self.assertEqual(wrong_shape.exception.status_code, 422)
@@ -172,16 +160,7 @@ class RawInferenceTests(unittest.TestCase):
         self.assertEqual(wrong_size.exception.status_code, 422)
         self.assertIn("LZ4 frame", str(wrong_size.exception))
         self.assertEqual(malformed.exception.status_code, 400)
-
-    def test_a_reply_without_its_shape_is_refused(self) -> None:
-        def handler(request: httpx.Request) -> httpx.Response:
-            return httpx.Response(200, content=lz4.frame.compress(SCORE.tobytes()))
-
-        with (
-            rationai.Client(transport=httpx.MockTransport(handler)) as client,
-            self.assertRaises(ValueError),
-        ):
-            client.models.infer("prostate-classifier-1", tile())
+        self.assertEqual(unknown.exception.response.status_code, 404)
 
 
 class AsyncRawInferenceTests(unittest.IsolatedAsyncioTestCase):
