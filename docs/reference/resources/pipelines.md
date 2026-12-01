@@ -13,49 +13,43 @@ defaults, and its models.
 through `client.executions`.
 
 Both use the client's `base_url`. Scheduling sends an `Idempotency-Key`
-header, generates the key when none is supplied, and reuses it for transport
-or temporary availability retries. Pass an explicit key when a submission must
-be recovered after restarting the client process.
+header, generates the key when none is given, and retries with the same key
+when scheduling is briefly unavailable or the server can't be reached. Pass
+your own key when a submission must be recovered after the client restarts.
 
-Synchronous runs have no separate HTTP timeout by default; their absolute
-run deadline is authoritative. Pass `timeout` explicitly when the client
-transport should stop waiting sooner.
+A synchronous run has no HTTP timeout by default; `run_timeout_seconds` sets
+its deadline on the server. Pass `timeout` when the client should stop
+waiting sooner.
 
-The example below requires the slide and ROI files to be visible to
-model-service under `/shared`. Paths are resolved on the server, not on the
-client machine.
+Input paths are relative to `root`, a directory model-service shares and
+resolves on its side, not on your machine. The region of interest is a
+GeoJSON feature collection.
 
 ```python
 from rationai import Client, formats
-from rationai.types import PipelineRequest, InputAccess, SharedPathInput
+from rationai.types import PipelineRequest
 
 request = PipelineRequest(
-    inputs={
-        "slide": SharedPathInput("slides/input.svs"),
-        "region_of_interest": SharedPathInput("masks/roi.tiff"),
-    },
+    inputs={"slide": "slides/input.svs", "region_of_interest": "rois/input.geojson"},
+    root="/shared",
     output_path="outputs/heatmap.npz",
-    input_access=InputAccess(kind="shared_storage", state={"root": "/shared"}),
     parameters={"stride_fraction": 1.0},
 )
 
-mode = "scheduled"  # Change to "immediate" to wait for the result instead.
 with Client(base_url="http://localhost:8080") as client:
-    if mode == "immediate":
-        heatmap = client.pipelines.run("prostate-heatmap", request).outputs["heatmap"]
-        grid = formats.read(heatmap.path, heatmap.media_type)
-        print(grid.values.shape)
-    else:
-        scheduled = client.pipelines.schedule(
-            "prostate-heatmap", request, idempotency_key="heatmap-001"
-        )
-        current = client.executions.get(scheduled.execution.id)
-        print(current.status, current.pipeline_digest)
+    # Wait on the open request:
+    heatmap = client.pipelines.run("prostate-heatmap", request).outputs["heatmap"]
+    # Or schedule it and poll:
+    scheduled = client.pipelines.schedule(
+        "prostate-heatmap", request, idempotency_key="heatmap-001"
+    )
+    execution = client.executions.wait(scheduled.execution.id)
+
+grid = formats.read(heatmap.path, heatmap.media_type)
 ```
 
-Use a distinct idempotency key for each new scheduled request. Reuse the same
-key only to recover or replay that request. A scheduled result is available
-through `client.executions.get(...)` after its status becomes `succeeded`.
+Use a new idempotency key for each new request, and the same key only to
+recover that one.
 
 ## `rationai.resources.pipelines.Pipelines`
 

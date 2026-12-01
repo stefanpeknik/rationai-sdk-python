@@ -52,11 +52,11 @@ byte count, not the dtype: an array of another dtype with the same byte count
 is read as the declared dtype, so pass that one.
 
 A missing or malformed `x-input-shape` is a 400 and a shape or body the
-model does not take a 422; both raise `InvalidRequestError`. A 500 or 503
-(a replica that is down, or an output that breaks the model's declaration)
-raises `httpx.HTTPStatusError`. `infer` waits without an HTTP timeout by
-default, like `pipelines.run`: the first request to a model scaled to zero
-waits for a worker, which can take minutes.
+model does not take a 422; both raise `InvalidRequestError`. A 404 (no such
+model on Ray Serve), 500 or 503 (a replica that is down, or an output that
+breaks the model's declaration) raises `httpx.HTTPStatusError`. `infer`
+waits without an HTTP timeout by default, like `pipelines.run`: the first
+request to a model scaled to zero waits for a worker, which can take minutes.
 
 ## Pipelines and their outputs
 
@@ -96,8 +96,9 @@ The SDK retries up to 3 times **only for HTTP 500** responses (using `tenacity`)
 ## Timeouts
 
 - The client defaults to a global `timeout=100` seconds.
-- `client.models.infer` uses the client timeout; the first request to a model
-  scaled to zero waits for a GPU worker, which can take minutes.
+- `client.models.infer` and `client.pipelines.run` have no HTTP timeout by
+  default: a model scaled to zero waits for a GPU worker, and a run for its
+  whole slide.
 - QC slide checks use a much larger default (`timeout=3600` seconds) because slide processing can take time.
 
 You can override:
@@ -114,11 +115,9 @@ You can override:
   that isn't deployed). A failed synchronous run raises `RationAIAPIError`
   with the run's own code, such as `model_contract_mismatch`. An unrecognized
   error body falls back to `httpx.HTTPStatusError`.
-- `client.models.infer` raises `InvalidRequestError` for a 400 or 422 and
-  `UnknownModelError` for a 404 (no model on that route); any other error
-  status raises `httpx.HTTPStatusError`. Transport failures raise
-  `httpx.TransportError`, except that exhausted scheduling retries become
-  `SchedulingUnavailableError` with `status_code=None`.
+- `client.models.infer` reads the same error body, so a refused input
+  raises `InvalidRequestError`; Ray Serve's own 404, 500 and 503 raise
+  `httpx.HTTPStatusError`. Transport failures raise `httpx.TransportError`.
 - A scheduled run's failure appears in `Execution.error` when polling; it
   does not make `client.executions.get(...)` raise.
 - QC `check_slide` / async `check_slide` are retried only for HTTP 500 (up to 3 attempts with exponential backoff).

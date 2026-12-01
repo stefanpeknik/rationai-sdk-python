@@ -42,12 +42,9 @@ pip install "rationai-sdk[hdf5] @ git+https://github.com/RationAI/rationai-sdk-p
 ```python
 import rationai
 from rationai import formats
-from rationai.types import PipelineRequest, InputAccess, SharedPathInput
+from rationai.types import PipelineRequest
 
-request = PipelineRequest(
-    inputs={"slide": SharedPathInput("slides/input.svs")},
-    input_access=InputAccess(kind="shared_storage", state={"root": "/shared"}),
-)
+request = PipelineRequest(inputs={"slide": "slides/input.svs"}, root="/shared")
 
 with rationai.Client() as client:
     for pipeline in client.pipelines.list():

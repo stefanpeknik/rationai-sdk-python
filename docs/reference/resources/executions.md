@@ -1,14 +1,13 @@
 # Executions
 
-Execution polling exposes only `queued`, `running`, `succeeded`, `failed`, and
-`cancelled`. A normalized result is available after success; failures expose a
-safe structured error. `lookup` and `wait` fetch up to 1000 executions per
-request. There is no result download: a succeeded execution carries its
-outputs in `Execution.result` (open a file output with `rationai.formats.read`),
-and `Execution.pipeline_id`, `models` and `pipeline_digest` say what ran.
-`Execution.provider_pending` stays
-true while a failure or cancellation is still being reported to the submitting
-integration.
+A scheduled run is an execution with one of the statuses `queued`, `running`,
+`succeeded`, `failed` and `cancelled`. `get` reads it, `cancel` asks to stop
+it, and `wait` polls `get` until it finishes. A succeeded execution carries
+its outputs in `Execution.result` (open a file output with
+`rationai.formats.read`); a failed one carries a safe `Execution.error`.
+`pipeline_id`, `models` and `pipeline_digest` say what ran.
+`provider_pending` stays true while a failure or cancellation is still being
+reported to the integration that submitted the execution.
 
 ## `rationai.resources.executions.Executions`
 

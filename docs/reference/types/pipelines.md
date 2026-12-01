@@ -1,23 +1,17 @@
 # Pipeline, execution and model types
 
-Run inputs and outputs use explicit tagged dataclasses. In particular, an
-inline string remains an inline value and is never guessed to be an artifact
-path.
+`PipelineRequest` names each input's path on shared storage, the `root` those
+paths are relative to, an optional `output_path` and optional `parameters`.
+`PipelineInfo.parameters` lists what a run may set, each with its JSON Schema
+and default; the rest keep their defaults. model-service refuses a value the
+pipeline rejects (`InvalidRequestError`, whose message names the parameter),
+and `Execution.parameters` reports every value a scheduled run uses. Without
+`output_path` the output is written to `<output name>.<extension>` at the
+root, so two runs without one overwrite each other.
 
-`PipelineRequest` contains inputs, input access, an optional `output_path` and
-optional `parameters`. `parameters` sets some of the pipeline's parameters by
-name; `PipelineInfo.parameters` lists the ones a run may set, each with its
-JSON Schema and default, and the rest keep their defaults. model-service
-refuses a request with a value the pipeline rejects (`InvalidRequestError`,
-whose message names the parameter), and a scheduled execution reports every
-parameter value it runs with in `Execution.parameters`. Omitting `output_path` uses
-the pipeline's default destination.
-
-An `Execution` names the pipeline it runs (`pipeline_id`), the models
-it calls (`models`) and the digest of the pipeline as model-service resolved
-it when it accepted the execution (`pipeline_digest`). A failed execution's
-`error.code` is one of `ExecutionErrorCode` unless an integration recorded a
-code of its own.
+An `Execution` names the pipeline it runs (`pipeline_id`), the models it
+calls (`models`) and the digest of the pipeline as model-service resolved it
+when it accepted the execution (`pipeline_digest`).
 
 API errors carry `request_id`, the id model-service's log lines name the
 request by.

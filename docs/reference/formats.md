@@ -15,7 +15,7 @@ print(grid.values.shape, grid.cell_size)
 The path is the server's; where shared storage is mounted elsewhere on your
 machine, pass the local path with the same media type.
 
-A reader refuses a media type or version it doesn't know (`UnsupportedFormat`),
+A reader refuses a media type or version it doesn't know (`UnsupportedFormatError`),
 so a newer layout is never read as an older one. `score_grid` needs only
 NumPy; `embedding_table` needs `h5py`, from the `hdf5` extra
 (`pip install "rationai-sdk[hdf5] @ git+https://github.com/RationAI/rationai-sdk-python.git"`).

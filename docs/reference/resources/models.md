@@ -11,9 +11,10 @@ image is a channels-first `(3, height, width)` tile, uint8 unless
 `input.dtype` says otherwise, and an `(height, width, 3)` one is not turned
 around for you. The server checks only the shape and the byte count, so an
 array of another dtype with the same byte count is read as the declared one.
-`infer` has no HTTP timeout by default, since a cold start can take minutes;
-a 500 or 503 raises `httpx.HTTPStatusError`. Whole slides go through
-pipelines.
+`infer` has no HTTP timeout by default, since a cold start can take minutes.
+A shape or body the model refuses raises `InvalidRequestError`; a 404 (no
+such model on Ray Serve), 500 or 503 raises `httpx.HTTPStatusError`. Whole
+slides go through pipelines.
 
 ```python
 import numpy as np
