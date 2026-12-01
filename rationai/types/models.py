@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
 
-from rationai.types._parse import JsonValue, mapping, string, strings
+
+if TYPE_CHECKING:
+    from rationai.types.pipelines import JsonValue
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,22 +29,8 @@ class ModelInfo:
     pipelines: list[str]
 
     @classmethod
-    def from_dict(cls, value: object) -> ModelInfo:
-        """Parse a model from `GET /v1/models`.
-
-        Args:
-            value: The decoded JSON object.
-
-        Returns:
-            The model.
-
-        Raises:
-            ValueError: If the object is not a model.
-        """
-        values = mapping(value, "model")
+    def from_dict(cls, values: dict[str, Any]) -> ModelInfo:
+        """Parse a model from `GET /v1/models`."""
         return cls(
-            id=string(values, "id"),
-            declaration=mapping(values.get("declaration"), "model declaration"),
-            digest=string(values, "digest"),
-            pipelines=strings(values, "pipelines"),
+            values["id"], values["declaration"], values["digest"], values["pipelines"]
         )

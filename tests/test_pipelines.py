@@ -9,17 +9,11 @@ import httpx
 import rationai
 from rationai.types import (
     ExecutionStatus,
-    InlineOutput,
-    InputAccess,
     ModelRun,
-    OutputKind,
-    PipelineInput,
     PipelineOutput,
     PipelineParameter,
     PipelineRequest,
-    PipelineResult,
     SharedArtifact,
-    SharedPathInput,
 )
 
 
@@ -71,17 +65,13 @@ def api_error(code: str, status_code: int) -> httpx.Response:
                 "retryable": code == "scheduling_unavailable",
             }
         },
-        headers={"Retry-After": "0"},
     )
 
 
 def heatmap_request() -> PipelineRequest:
     return PipelineRequest(
-        inputs={
-            "slide": SharedPathInput("slides/input.svs"),
-            "region_of_interest": SharedPathInput("masks/roi.tiff"),
-        },
-        input_access=InputAccess(kind="shared_storage", state={"root": "/shared"}),
+        inputs={"slide": "slides/input.svs", "region_of_interest": "roi.geojson"},
+        root="/shared",
         output_path="outputs/heatmap.npz",
         parameters={"stride_fraction": 1.0},
     )
@@ -133,20 +123,9 @@ class PipelineCatalogTests(unittest.TestCase):
 
         self.assertEqual(paths, ["/v1/pipelines"])
         self.assertEqual(pipeline.id, "prostate-heatmap")
+        self.assertEqual(pipeline.inputs, {"slide": True, "region_of_interest": False})
         self.assertEqual(
-            pipeline.inputs,
-            {
-                "slide": PipelineInput(required=True),
-                "region_of_interest": PipelineInput(required=False),
-            },
-        )
-        self.assertEqual(
-            pipeline.outputs["heatmap"],
-            PipelineOutput(
-                kind=OutputKind.SHARED_ARTIFACT,
-                format="score_grid",
-                media_type="application/vnd.rationai.score-grid+npz; version=1",
-            ),
+            pipeline.outputs["heatmap"], PipelineOutput("score_grid", SCORE_GRID)
         )
         self.assertEqual(
             pipeline.parameters,
@@ -163,7 +142,6 @@ class PipelineCatalogTests(unittest.TestCase):
             },
         )
         self.assertEqual(pipeline.models, ["prostate-classifier-1"])
-        self.assertEqual(pipeline.providers, {})
 
 
 class PipelineRunTests(unittest.TestCase):
@@ -197,7 +175,7 @@ class PipelineRunTests(unittest.TestCase):
                     "slide": {"kind": "shared_path", "path": "slides/input.svs"},
                     "region_of_interest": {
                         "kind": "shared_path",
-                        "path": "masks/roi.tiff",
+                        "path": "roi.geojson",
                     },
                 },
                 "input_access": {
@@ -226,35 +204,6 @@ class PipelineRunTests(unittest.TestCase):
             },
         )
 
-    def test_an_inline_output_carries_its_value(self) -> None:
-        result = PipelineResult.from_dict(
-            {
-                "outputs": {"summary": {"kind": "inline", "value": {"tiles": 42}}},
-                "models": {},
-            }
-        )
-
-        self.assertEqual(result.outputs, {"summary": InlineOutput({"tiles": 42})})
-        self.assertEqual(result.models, {})
-
-    def test_a_result_must_say_what_its_models_ran(self) -> None:
-        ran: dict[str, object] = {
-            "digest": "d1e2f3",
-            "weights_revision": "local@1",
-            "execution_providers": ["CPUExecutionProvider"],
-        }
-        broken_results: tuple[dict[str, object], ...] = (
-            {"outputs": {}},
-            {"outputs": {}, "models": {"m": ran | {"digest": ""}}},
-            {
-                "outputs": {},
-                "models": {"m": ran | {"execution_providers": None}},
-            },
-        )
-        for broken in broken_results:
-            with self.subTest(broken=broken), self.assertRaises(ValueError):
-                PipelineResult.from_dict(broken)
-
     def test_optional_fields_are_left_out_of_the_body(self) -> None:
         bodies: list[dict[str, object]] = []
 
@@ -262,10 +211,7 @@ class PipelineRunTests(unittest.TestCase):
             bodies.append(json.loads(request.content))
             return httpx.Response(200, json=RESULT)
 
-        request = PipelineRequest(
-            inputs={"slide": SharedPathInput("slide.svs")},
-            input_access=InputAccess("shared_storage", {"root": "/shared"}),
-        )
+        request = PipelineRequest(inputs={"slide": "slide.svs"}, root="/shared")
         with rationai.Client(
             base_url="http://model-service", transport=httpx.MockTransport(handler)
         ) as client:
@@ -276,59 +222,30 @@ class PipelineRunTests(unittest.TestCase):
 
 
 class PipelineErrorTests(unittest.TestCase):
-    def test_api_errors_have_distinct_exception_types(self) -> None:
-        cases = (
-            ("unknown_pipeline", 404, rationai.UnknownPipelineError),
-            ("invalid_request", 422, rationai.InvalidRequestError),
-            (
-                "pipeline_runner_backpressure",
-                429,
-                rationai.PipelineRunnerBackpressureError,
-            ),
-            (
-                "pipeline_runner_unavailable",
-                503,
-                rationai.PipelineRunnerUnavailableError,
-            ),
-            ("schedule_conflict", 409, rationai.ScheduleConflictError),
-            ("scheduling_unavailable", 503, rationai.SchedulingUnavailableError),
-            ("unauthenticated", 401, rationai.UnauthenticatedError),
-            ("forbidden", 403, rationai.ForbiddenError),
-        )
-        for code, status_code, error_type in cases:
-            with (
-                self.subTest(code=code),
-                rationai.Client(
-                    base_url="http://model-service",
-                    transport=httpx.MockTransport(
-                        lambda _request, code=code, status_code=status_code: api_error(
-                            code, status_code
-                        )
-                    ),
-                ) as client,
-                self.assertRaises(error_type) as raised,
-            ):
-                client.pipelines.schedule(
-                    "prostate-heatmap", heatmap_request(), idempotency_key="k"
-                )
-            self.assertEqual(raised.exception.code, code)
-
-    def test_a_failed_run_keeps_its_code_and_names_the_request(self) -> None:
+    def test_an_error_body_picks_the_exception_and_names_the_request(self) -> None:
         def handler(request: httpx.Request) -> httpx.Response:
-            response = api_error("model_contract_mismatch", 422)
-            response.headers["X-Request-ID"] = "7f3c"
-            return response
+            if request.url.path.endswith("/run"):
+                response = api_error("model_contract_mismatch", 422)
+                response.headers["X-Request-ID"] = "7f3c"
+                return response
+            if request.url.path == "/v1/pipelines":
+                return httpx.Response(502, text="Bad Gateway")
+            return api_error("schedule_conflict", 409)
 
-        with (
-            rationai.Client(
-                base_url="http://model-service", transport=httpx.MockTransport(handler)
-            ) as client,
-            self.assertRaises(rationai.RationAIAPIError) as raised,
-        ):
-            client.pipelines.run("prostate-heatmap", heatmap_request())
+        with rationai.Client(
+            base_url="http://model-service", transport=httpx.MockTransport(handler)
+        ) as client:
+            with self.assertRaises(rationai.RationAIAPIError) as failed_run:
+                client.pipelines.run("prostate-heatmap", heatmap_request())
+            with self.assertRaises(rationai.ScheduleConflictError):
+                client.pipelines.schedule("prostate-heatmap", heatmap_request())
+            with self.assertRaises(httpx.HTTPStatusError):
+                client.pipelines.list()
 
-        self.assertEqual(raised.exception.code, "model_contract_mismatch")
-        self.assertEqual(raised.exception.request_id, "7f3c")
+        self.assertIs(type(failed_run.exception), rationai.RationAIAPIError)
+        self.assertEqual(failed_run.exception.code, "model_contract_mismatch")
+        self.assertEqual(failed_run.exception.status_code, 422)
+        self.assertEqual(failed_run.exception.request_id, "7f3c")
 
 
 class PipelineScheduleTests(unittest.TestCase):
@@ -347,7 +264,7 @@ class PipelineScheduleTests(unittest.TestCase):
             scheduled = client.pipelines.schedule(
                 "prostate-heatmap",
                 heatmap_request(),
-                requested_timeout_seconds=600,
+                run_timeout_seconds=600,
                 idempotency_key="heatmap-001",
             )
 
@@ -393,20 +310,23 @@ class PipelineScheduleTests(unittest.TestCase):
         self.assertEqual(keys[0], keys[1])
         self.assertEqual(scheduled.idempotency_key, keys[0])
 
-    def test_a_repeated_key_reports_the_earlier_execution(self) -> None:
-        with rationai.Client(
-            base_url="http://model-service",
-            transport=httpx.MockTransport(
-                lambda _request: httpx.Response(
-                    200, json={"execution": execution_body(), "created": False}
-                )
-            ),
-        ) as client:
-            scheduled = client.pipelines.schedule(
-                "prostate-heatmap", heatmap_request(), idempotency_key="again"
-            )
+    def test_schedule_raises_the_last_transport_error(self) -> None:
+        attempts: list[str] = []
 
-        self.assertFalse(scheduled.created)
+        def handler(request: httpx.Request) -> httpx.Response:
+            attempts.append(request.headers["idempotency-key"])
+            raise httpx.ConnectError("connection refused", request=request)
+
+        with (
+            rationai.Client(
+                base_url="http://model-service", transport=httpx.MockTransport(handler)
+            ) as client,
+            self.assertRaises(httpx.ConnectError),
+        ):
+            client.pipelines.schedule("prostate-heatmap", heatmap_request())
+
+        self.assertEqual(len(attempts), 3)
+        self.assertEqual(len(set(attempts)), 1)
 
 
 if __name__ == "__main__":

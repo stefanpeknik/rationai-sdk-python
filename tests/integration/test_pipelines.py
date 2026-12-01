@@ -1,18 +1,11 @@
 from __future__ import annotations
 
 import os
-import time
 import unittest
 from uuid import uuid4
 
 import rationai
-from rationai.types import (
-    ExecutionStatus,
-    InputAccess,
-    PipelineRequest,
-    ProviderInput,
-    SharedPathInput,
-)
+from rationai.types import ExecutionStatus, PipelineRequest
 
 
 class PipelineIntegrationTests(unittest.TestCase):
@@ -40,18 +33,13 @@ class PipelineIntegrationTests(unittest.TestCase):
             os.environ.get("RATIONAI_PIPELINE_TIMEOUT_SECONDS", "3600")
         )
         pipeline_id = os.environ.get("RATIONAI_TEST_PIPELINE", "prostate-heatmap")
-        inputs: dict[str, SharedPathInput | ProviderInput] = {
-            "slide": SharedPathInput(slide_path)
-        }
+        inputs = {"slide": slide_path}
         if roi_path:
-            inputs["region_of_interest"] = SharedPathInput(roi_path)
+            inputs["region_of_interest"] = roi_path
         request = PipelineRequest(
             inputs=inputs,
+            root=shared_root,
             output_path=f"outputs/sdk-integration-{uuid4()}.npz",
-            input_access=InputAccess(
-                kind="shared_storage",
-                state={"root": shared_root},
-            ),
         )
 
         with rationai.Client(base_url=service_url) as client:
@@ -63,17 +51,12 @@ class PipelineIntegrationTests(unittest.TestCase):
             scheduled = client.pipelines.schedule(
                 pipeline_id,
                 request,
-                requested_timeout_seconds=timeout_seconds,
+                run_timeout_seconds=timeout_seconds,
                 idempotency_key=f"sdk-integration-{uuid4()}",
             )
-            deadline = time.monotonic() + timeout_seconds
-            execution = scheduled.execution
-            while (
-                execution.status in {ExecutionStatus.QUEUED, ExecutionStatus.RUNNING}
-                and time.monotonic() < deadline
-            ):
-                time.sleep(2)
-                execution = client.executions.get(execution.id)
+            execution = client.executions.wait(
+                scheduled.execution.id, wait_timeout=timeout_seconds
+            )
 
         self.assertEqual(execution.status, ExecutionStatus.SUCCEEDED)
         self.assertEqual(execution.pipeline_id, pipeline_id)

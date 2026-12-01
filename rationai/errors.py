@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from enum import StrEnum
 from typing import TYPE_CHECKING
 
 
@@ -8,26 +7,13 @@ if TYPE_CHECKING:
     import httpx
 
 
-class APIErrorCode(StrEnum):
-    INVALID_REQUEST = "invalid_request"
-    UNKNOWN_PIPELINE = "unknown_pipeline"
-    UNKNOWN_MODEL = "unknown_model"
-    SCHEDULE_CONFLICT = "schedule_conflict"
-    SCHEDULING_UNAVAILABLE = "scheduling_unavailable"
-    UNKNOWN_EXECUTION = "unknown_execution"
-    PIPELINE_RUNNER_BACKPRESSURE = "pipeline_runner_backpressure"
-    PIPELINE_RUNNER_UNAVAILABLE = "pipeline_runner_unavailable"
-    UNAUTHENTICATED = "unauthenticated"
-    FORBIDDEN = "forbidden"
-
-
 class RationAIAPIError(RuntimeError):
     def __init__(
         self,
         message: str,
         *,
-        code: APIErrorCode | str,
-        status_code: int | None,
+        code: str,
+        status_code: int,
         retryable: bool,
         request_id: str | None = None,
     ) -> None:
@@ -79,62 +65,51 @@ class ForbiddenError(RationAIAPIError):
     """The credentials do not allow this action."""
 
 
+# Any other code, such as a failed run's own, raises the base class.
 _ERROR_TYPES: dict[str, type[RationAIAPIError]] = {
-    APIErrorCode.INVALID_REQUEST: InvalidRequestError,
-    APIErrorCode.UNKNOWN_PIPELINE: UnknownPipelineError,
-    APIErrorCode.UNKNOWN_MODEL: UnknownModelError,
-    APIErrorCode.SCHEDULE_CONFLICT: ScheduleConflictError,
-    APIErrorCode.SCHEDULING_UNAVAILABLE: SchedulingUnavailableError,
-    APIErrorCode.UNKNOWN_EXECUTION: UnknownExecutionError,
-    APIErrorCode.PIPELINE_RUNNER_BACKPRESSURE: PipelineRunnerBackpressureError,
-    APIErrorCode.PIPELINE_RUNNER_UNAVAILABLE: PipelineRunnerUnavailableError,
-    APIErrorCode.UNAUTHENTICATED: UnauthenticatedError,
-    APIErrorCode.FORBIDDEN: ForbiddenError,
+    "invalid_request": InvalidRequestError,
+    "unknown_pipeline": UnknownPipelineError,
+    "unknown_model": UnknownModelError,
+    "schedule_conflict": ScheduleConflictError,
+    "scheduling_unavailable": SchedulingUnavailableError,
+    "unknown_execution": UnknownExecutionError,
+    "pipeline_runner_backpressure": PipelineRunnerBackpressureError,
+    "pipeline_runner_unavailable": PipelineRunnerUnavailableError,
+    "unauthenticated": UnauthenticatedError,
+    "forbidden": ForbiddenError,
 }
 
 
-def api_error(response: httpx.Response) -> RationAIAPIError | None:
-    if response.status_code < 400:
-        return None
+def raise_for_api_error(response: httpx.Response) -> None:
+    """Raise model-service's error for a refused request.
+
+    Args:
+        response: The response to check.
+
+    Raises:
+        RationAIAPIError: The subclass for the body's
+            `{"detail": {"code", "message", "retryable"}}`.
+        httpx.HTTPStatusError: For an error status without that body.
+    """
+    if not response.is_error:
+        return
     try:
-        body = response.json()
-    except ValueError:
-        return None
-    if not isinstance(body, dict):
-        return None
-    detail = body.get("detail")
-    if not isinstance(detail, dict):
-        return None
-    code = detail.get("code")
-    message = detail.get("message")
-    retryable = detail.get("retryable")
-    if (
-        not isinstance(code, str)
-        or not code
-        or not isinstance(message, str)
-        or not message
-        or not isinstance(retryable, bool)
-    ):
-        return None
-    error_type = _ERROR_TYPES.get(code, RationAIAPIError)
-    try:
-        typed_code: APIErrorCode | str = APIErrorCode(code)
-    except ValueError:
-        typed_code = code
-    return error_type(
+        detail = response.json()["detail"]
+        code, message, retryable = (
+            detail["code"],
+            detail["message"],
+            detail["retryable"],
+        )
+    except (ValueError, KeyError, TypeError):
+        response.raise_for_status()
+        return
+    raise _ERROR_TYPES.get(code, RationAIAPIError)(
         message,
-        code=typed_code,
+        code=code,
         status_code=response.status_code,
         retryable=retryable,
         request_id=response.headers.get("x-request-id"),
     )
-
-
-def raise_for_api_error(response: httpx.Response) -> None:
-    error = api_error(response)
-    if error is not None:
-        raise error
-    response.raise_for_status()
 
 
 class UnsupportedFormatError(ValueError):

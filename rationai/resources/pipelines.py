@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
-import time
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 from urllib.parse import quote
@@ -13,22 +11,30 @@ import httpx
 from httpx import USE_CLIENT_DEFAULT
 from httpx._client import UseClientDefault
 from httpx._types import TimeoutTypes
+from tenacity import (
+    retry,
+    retry_if_exception_type,
+    stop_after_attempt,
+    wait_exponential,
+)
 
 from rationai._resource import APIResource, AsyncAPIResource
-from rationai.errors import raise_for_api_error
-from rationai.resources._scheduling import (
-    SCHEDULE_ATTEMPTS,
-    check_timeout,
-    retry_delay,
-    scheduling_unavailable,
-    transport_unavailable,
-)
-from rationai.types.executions import ScheduledExecution
+from rationai.errors import SchedulingUnavailableError, raise_for_api_error
+from rationai.types.executions import Execution, ScheduledExecution
 from rationai.types.pipelines import PipelineInfo, PipelineResult
 
 
 if TYPE_CHECKING:
     from rationai.types.pipelines import PipelineRequest
+
+
+# The idempotency key makes a repeated submission safe.
+_retry_scheduling = retry(
+    retry=retry_if_exception_type((SchedulingUnavailableError, httpx.TransportError)),
+    stop=stop_after_attempt(3),
+    wait=wait_exponential(multiplier=0.25, max=2),
+    reraise=True,
+)
 
 
 class Pipelines(APIResource):
@@ -61,7 +67,7 @@ class Pipelines(APIResource):
 
         Args:
             pipeline_id: The pipeline, e.g. "prostate-heatmap".
-            request: Inputs, their access, parameters and output path.
+            request: Inputs, parameters and output path.
             run_timeout_seconds: Server-side deadline from the time of this call.
             timeout: HTTP timeout; defaults to no timeout for this request.
 
@@ -85,16 +91,17 @@ class Pipelines(APIResource):
         pipeline_id: str,
         request: PipelineRequest,
         *,
-        requested_timeout_seconds: int | None = None,
+        run_timeout_seconds: int | None = None,
         idempotency_key: str | None = None,
         timeout: TimeoutTypes | UseClientDefault = USE_CLIENT_DEFAULT,
     ) -> ScheduledExecution:
-        """Schedule a durable run, reusing the same key during transient retries.
+        """Schedule a durable run, retrying transient failures with the same key.
 
         Args:
             pipeline_id: The pipeline, e.g. "prostate-heatmap".
-            request: Inputs, their access, parameters and output path.
-            requested_timeout_seconds: Optional server-side execution deadline.
+            request: Inputs, parameters and output path.
+            run_timeout_seconds: Server-side execution deadline; None for the
+                server's default.
             idempotency_key: Recovery key; generated if omitted. Reuse the same
                 key after a client restart to recover an ambiguous submission.
             timeout: HTTP timeout for each submission attempt.
@@ -107,29 +114,30 @@ class Pipelines(APIResource):
             ScheduleConflictError: If the key was used for another request.
             SchedulingUnavailableError: If scheduling stayed unavailable
                 through every retry.
+            httpx.TransportError: If the last attempt could not reach the server.
         """
         key = idempotency_key or str(uuid4())
-        body = _schedule_body(request, requested_timeout_seconds)
-        headers = _schedule_headers(key)
-        for attempt in range(SCHEDULE_ATTEMPTS):
-            try:
-                response = self._post(
-                    _path(pipeline_id, "schedule"),
-                    json=body,
-                    headers=headers,
-                    timeout=timeout,
-                )
-            except httpx.TransportError as error:
-                if attempt + 1 == SCHEDULE_ATTEMPTS:
-                    raise transport_unavailable() from error
-                time.sleep(retry_delay(None, attempt))
-                continue
-            if scheduling_unavailable(response) and attempt + 1 < SCHEDULE_ATTEMPTS:
-                time.sleep(retry_delay(response, attempt))
-                continue
-            raise_for_api_error(response)
-            return ScheduledExecution.from_dict(response.json(), idempotency_key=key)
-        raise AssertionError("schedule retry loop did not return or raise")
+        response = self._submit(
+            _path(pipeline_id, "schedule"),
+            {**request.to_dict(), "requested_timeout_seconds": run_timeout_seconds},
+            key,
+            timeout,
+        )
+        return _scheduled(response, key)
+
+    @_retry_scheduling
+    def _submit(
+        self,
+        path: str,
+        body: dict[str, object],
+        key: str,
+        timeout: TimeoutTypes | UseClientDefault,
+    ) -> httpx.Response:
+        response = self._post(
+            path, json=body, headers={"idempotency-key": key}, timeout=timeout
+        )
+        raise_for_api_error(response)
+        return response
 
 
 class AsyncPipelines(AsyncAPIResource):
@@ -162,7 +170,7 @@ class AsyncPipelines(AsyncAPIResource):
 
         Args:
             pipeline_id: The pipeline, e.g. "prostate-heatmap".
-            request: Inputs, their access, parameters and output path.
+            request: Inputs, parameters and output path.
             run_timeout_seconds: Server-side deadline from the time of this call.
             timeout: HTTP timeout; defaults to no timeout for this request.
 
@@ -186,16 +194,17 @@ class AsyncPipelines(AsyncAPIResource):
         pipeline_id: str,
         request: PipelineRequest,
         *,
-        requested_timeout_seconds: int | None = None,
+        run_timeout_seconds: int | None = None,
         idempotency_key: str | None = None,
         timeout: TimeoutTypes | UseClientDefault = USE_CLIENT_DEFAULT,
     ) -> ScheduledExecution:
-        """Schedule a durable run, reusing the same key during transient retries.
+        """Schedule a durable run, retrying transient failures with the same key.
 
         Args:
             pipeline_id: The pipeline, e.g. "prostate-heatmap".
-            request: Inputs, their access, parameters and output path.
-            requested_timeout_seconds: Optional server-side execution deadline.
+            request: Inputs, parameters and output path.
+            run_timeout_seconds: Server-side execution deadline; None for the
+                server's default.
             idempotency_key: Recovery key; generated if omitted. Reuse the same
                 key after a client restart to recover an ambiguous submission.
             timeout: HTTP timeout for each submission attempt.
@@ -208,62 +217,44 @@ class AsyncPipelines(AsyncAPIResource):
             ScheduleConflictError: If the key was used for another request.
             SchedulingUnavailableError: If scheduling stayed unavailable
                 through every retry.
+            httpx.TransportError: If the last attempt could not reach the server.
         """
         key = idempotency_key or str(uuid4())
-        body = _schedule_body(request, requested_timeout_seconds)
-        headers = _schedule_headers(key)
-        for attempt in range(SCHEDULE_ATTEMPTS):
-            try:
-                response = await self._post(
-                    _path(pipeline_id, "schedule"),
-                    json=body,
-                    headers=headers,
-                    timeout=timeout,
-                )
-            except httpx.TransportError as error:
-                if attempt + 1 == SCHEDULE_ATTEMPTS:
-                    raise transport_unavailable() from error
-                await asyncio.sleep(retry_delay(None, attempt))
-                continue
-            if scheduling_unavailable(response) and attempt + 1 < SCHEDULE_ATTEMPTS:
-                await asyncio.sleep(retry_delay(response, attempt))
-                continue
-            raise_for_api_error(response)
-            return ScheduledExecution.from_dict(response.json(), idempotency_key=key)
-        raise AssertionError("schedule retry loop did not return or raise")
+        response = await self._submit(
+            _path(pipeline_id, "schedule"),
+            {**request.to_dict(), "requested_timeout_seconds": run_timeout_seconds},
+            key,
+            timeout,
+        )
+        return _scheduled(response, key)
 
-
-def _schedule_body(
-    request: PipelineRequest, requested_timeout_seconds: int | None
-) -> dict[str, object]:
-    check_timeout(requested_timeout_seconds)
-    return {
-        **request.to_dict(),
-        "requested_timeout_seconds": requested_timeout_seconds,
-    }
-
-
-def _schedule_headers(idempotency_key: str) -> dict[str, str]:
-    if not idempotency_key:
-        raise ValueError("idempotency_key must be non-empty")
-    return {"idempotency-key": idempotency_key}
+    @_retry_scheduling
+    async def _submit(
+        self,
+        path: str,
+        body: dict[str, object],
+        key: str,
+        timeout: TimeoutTypes | UseClientDefault,
+    ) -> httpx.Response:
+        response = await self._post(
+            path, json=body, headers={"idempotency-key": key}, timeout=timeout
+        )
+        raise_for_api_error(response)
+        return response
 
 
 def _run_body(
     request: PipelineRequest, run_timeout_seconds: float
 ) -> dict[str, object]:
-    if (
-        not isinstance(run_timeout_seconds, int | float)
-        or isinstance(run_timeout_seconds, bool)
-        or run_timeout_seconds <= 0
-    ):
-        raise ValueError("run_timeout_seconds must be positive")
-    return {
-        **request.to_dict(),
-        "deadline_at": (
-            datetime.now(UTC) + timedelta(seconds=run_timeout_seconds)
-        ).isoformat(),
-    }
+    deadline = datetime.now(UTC) + timedelta(seconds=run_timeout_seconds)
+    return {**request.to_dict(), "deadline_at": deadline.isoformat()}
+
+
+def _scheduled(response: httpx.Response, key: str) -> ScheduledExecution:
+    body = response.json()
+    return ScheduledExecution(
+        Execution.from_dict(body["execution"]), body["created"], key
+    )
 
 
 def _path(pipeline_id: str, action: str) -> str:

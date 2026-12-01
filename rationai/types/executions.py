@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Any
 
-from rationai.types._parse import JsonValue, mapping, string, strings
-from rationai.types.pipelines import PipelineResult
+from rationai.types.pipelines import JsonValue, PipelineResult
 
 
 class ExecutionStatus(StrEnum):
@@ -17,40 +17,12 @@ class ExecutionStatus(StrEnum):
     CANCELLED = "cancelled"
 
 
-class ExecutionErrorCode(StrEnum):
-    """Error codes model-service records on a failed execution.
-
-    The scheduler's own codes come first, then the pipeline runner's. An
-    integration may record codes of its own, so `ExecutionError.code` stays a
-    plain string; compare it against these members for the known ones.
-    """
-
-    RUN_OUTCOME_UNKNOWN = "run_outcome_unknown"
-    PROVIDER_FINISH_OUTCOME_UNKNOWN = "provider_finish_outcome_unknown"
-    PROCESSING_ATTEMPTS_EXHAUSTED = "processing_attempts_exhausted"
-    PROVIDER_FINISH_ATTEMPTS_EXHAUSTED = "provider_finish_attempts_exhausted"
-    DEADLINE_EXCEEDED = "execution_deadline_exceeded"
-    """The execution's own deadline passed."""
-    PROTECTED_CONTEXT_UNREADABLE = "protected_context_unreadable"
-    RUN_DEADLINE_EXCEEDED = "run_deadline_exceeded"
-    """The run's deadline passed inside the pipeline runner."""
-    RUN_INTERNAL_ERROR = "run_internal_error"
-    INPUT_UNAVAILABLE = "input_unavailable"
-    MODEL_FAILED = "model_failed"
-    MODEL_CONTRACT_MISMATCH = "model_contract_mismatch"
-    """A model runs another declaration than the one admitted."""
-    INVALID_MODEL_OUTPUT = "invalid_model_output"
-    INVALID_RUN_REQUEST = "invalid_run_request"
-    """The pipeline runner refused the stored request."""
-    PIPELINE_RUNNER_UNAVAILABLE = "pipeline_runner_unavailable"
-
-
 @dataclass(frozen=True, slots=True)
 class ExecutionError:
     """Why an execution failed, safe to show the caller.
 
     Attributes:
-        code: Stable error code; see `ExecutionErrorCode` for the known ones.
+        code: Stable error code, e.g. `model_failed`.
         message: Human-readable explanation.
     """
 
@@ -97,45 +69,19 @@ class Execution:
         }
 
     @classmethod
-    def from_dict(cls, value: object) -> Execution:
-        """Parse an execution view from the API.
-
-        Args:
-            value: The decoded JSON object.
-
-        Returns:
-            The parsed execution.
-
-        Raises:
-            ValueError: If the object does not match the execution view.
-        """
-        values = mapping(value, "execution")
-        try:
-            status = ExecutionStatus(string(values, "status"))
-        except ValueError as error:
-            raise ValueError("execution has an unknown status") from error
-        raw_parameters = values.get("parameters")
-        raw_result = values.get("result")
-        raw_error = values.get("error")
-        provider_pending = values.get("provider_pending", False)
-        if not isinstance(provider_pending, bool):
-            raise ValueError("execution provider_pending must be a boolean")
+    def from_dict(cls, values: dict[str, Any]) -> Execution:
+        """Parse an execution from the API."""
+        result, error = values.get("result"), values.get("error")
         return cls(
-            id=string(values, "id"),
-            pipeline_id=string(values, "pipeline_id"),
-            models=strings(values, "models"),
-            pipeline_digest=string(values, "pipeline_digest"),
-            status=status,
-            parameters=(
-                mapping(raw_parameters, "execution parameters")
-                if raw_parameters is not None
-                else None
-            ),
-            result=(
-                PipelineResult.from_dict(raw_result) if raw_result is not None else None
-            ),
-            error=_execution_error(raw_error) if raw_error is not None else None,
-            provider_pending=provider_pending,
+            id=values["id"],
+            pipeline_id=values["pipeline_id"],
+            models=values["models"],
+            pipeline_digest=values["pipeline_digest"],
+            status=ExecutionStatus(values["status"]),
+            parameters=values.get("parameters"),
+            result=PipelineResult.from_dict(result) if result is not None else None,
+            error=ExecutionError(error["code"], error["message"]) if error else None,
+            provider_pending=values.get("provider_pending", False),
         )
 
 
@@ -152,32 +98,3 @@ class ScheduledExecution:
     execution: Execution
     created: bool
     idempotency_key: str
-
-    @classmethod
-    def from_dict(cls, value: object, *, idempotency_key: str) -> ScheduledExecution:
-        """Parse a schedule response.
-
-        Args:
-            value: The decoded JSON object.
-            idempotency_key: The key the submission was sent with.
-
-        Returns:
-            The admitted execution.
-
-        Raises:
-            ValueError: If the object is not a schedule response.
-        """
-        values = mapping(value, "schedule response")
-        created = values.get("created")
-        if not isinstance(created, bool):
-            raise ValueError("schedule response created must be a boolean")
-        return cls(
-            execution=Execution.from_dict(values.get("execution")),
-            created=created,
-            idempotency_key=idempotency_key,
-        )
-
-
-def _execution_error(value: object) -> ExecutionError:
-    values = mapping(value, "execution error")
-    return ExecutionError(string(values, "code"), string(values, "message"))
